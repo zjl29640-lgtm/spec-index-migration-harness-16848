@@ -1,0 +1,11 @@
+services:
+  solve:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: spec-index-migration-harness:local
+    working_dir: /workspace
+    environment:
+      PYTHONPATH: /workspace/app
+    network_mode: none
+    command: ["python3", "-c", "import search_migration; print('ready')"]

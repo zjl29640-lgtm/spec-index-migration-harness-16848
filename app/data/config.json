@@ -1,0 +1,1 @@
+{"field_boosts":{"body":1.0,"tags":2.0,"title":3.0},"phrase_bonus":2.0,"popularity_cap":1000,"popularity_weight":0.15,"recency_half_life_days":180,"recency_weight":0.3,"reference_time":"2026-06-01T00:00:00Z","shard_count":4,"stopwords":["a","an","and","for","in","of","on","the","to","with"],"synonym_weight":0.5}
