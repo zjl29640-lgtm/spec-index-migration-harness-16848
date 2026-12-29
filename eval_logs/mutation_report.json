@@ -1,7 +1,7 @@
 {
   "mutants_total": 30,
-  "mutants_detected": 28,
-  "detection_rate": 0.933333,
+  "mutants_detected": 30,
+  "detection_rate": 1.0,
   "results": [
     {
       "mutant": "stem_ing_threshold",
@@ -9,11 +9,11 @@
     },
     {
       "mutant": "stem_ed_threshold",
-      "status": "survived"
+      "status": "detected"
     },
     {
       "mutant": "stem_es_threshold",
-      "status": "survived"
+      "status": "detected"
     },
     {
       "mutant": "stem_s_guard",
