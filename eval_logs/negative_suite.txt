@@ -1,0 +1,6 @@
+empty_index_shortcut: rejected exit=1 Ran 51 tests | FAILED (failures=14, errors=12)
+popularity_only_ranking: rejected exit=1 Ran 51 tests | FAILED (failures=11, errors=4)
+keep_deleted_rows: rejected exit=1 Ran 51 tests | FAILED (failures=4)
+ignore_category_filter: rejected exit=1 Ran 51 tests | FAILED (failures=1)
+skip_checkpoint_resume: rejected exit=1 Ran 51 tests | FAILED (failures=1)
+negative controls: 5/5 rejected

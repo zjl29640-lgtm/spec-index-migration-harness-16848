@@ -1,0 +1,38 @@
+{
+  "python": "3.12",
+  "stdlib_imports": [
+    "__future__",
+    "ast",
+    "copy",
+    "hashlib",
+    "json",
+    "pathlib",
+    "re",
+    "shutil",
+    "subprocess",
+    "sys",
+    "tempfile",
+    "unittest"
+  ],
+  "third_party_imports": [],
+  "declared_dependencies": [],
+  "root_licence": "MIT",
+  "copyleft_hits": [],
+  "spdx_table": [
+    {
+      "component": "Python standard library",
+      "version": "3.12",
+      "spdx": "PSF-2.0"
+    },
+    {
+      "component": "python base image",
+      "version": "3.12-slim-bookworm",
+      "spdx": "PSF-2.0"
+    },
+    {
+      "component": "third-party packages",
+      "version": "none",
+      "spdx": "not applicable"
+    }
+  ]
+}

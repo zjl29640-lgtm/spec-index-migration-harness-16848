@@ -1,0 +1,127 @@
+{
+  "mutants_total": 30,
+  "mutants_killed": 30,
+  "kill_rate": 1.0,
+  "results": [
+    {
+      "mutant": "stem_ing_threshold",
+      "status": "killed"
+    },
+    {
+      "mutant": "stem_ed_threshold",
+      "status": "killed"
+    },
+    {
+      "mutant": "stem_es_threshold",
+      "status": "killed"
+    },
+    {
+      "mutant": "stem_s_guard",
+      "status": "killed"
+    },
+    {
+      "mutant": "canonical_lowercase",
+      "status": "killed"
+    },
+    {
+      "mutant": "canonical_separators",
+      "status": "killed"
+    },
+    {
+      "mutant": "stopwords_ignored",
+      "status": "killed"
+    },
+    {
+      "mutant": "accent_folding_off",
+      "status": "killed"
+    },
+    {
+      "mutant": "deleted_rows_kept",
+      "status": "killed"
+    },
+    {
+      "mutant": "malformed_rows_kept",
+      "status": "killed"
+    },
+    {
+      "mutant": "dedupe_oldest_wins",
+      "status": "killed"
+    },
+    {
+      "mutant": "duplicate_not_counted",
+      "status": "killed"
+    },
+    {
+      "mutant": "popularity_not_clamped",
+      "status": "killed"
+    },
+    {
+      "mutant": "synonym_weight_full",
+      "status": "killed"
+    },
+    {
+      "mutant": "field_boost_flat",
+      "status": "killed"
+    },
+    {
+      "mutant": "idf_inverted",
+      "status": "killed"
+    },
+    {
+      "mutant": "shard_modulo_off_by_one",
+      "status": "killed"
+    },
+    {
+      "mutant": "checksum_unsorted",
+      "status": "killed"
+    },
+    {
+      "mutant": "phrase_bonus_dropped",
+      "status": "killed"
+    },
+    {
+      "mutant": "popularity_signal_dropped",
+      "status": "killed"
+    },
+    {
+      "mutant": "popularity_cap_ignored",
+      "status": "killed"
+    },
+    {
+      "mutant": "recency_signal_dropped",
+      "status": "killed"
+    },
+    {
+      "mutant": "category_filter_inverted",
+      "status": "killed"
+    },
+    {
+      "mutant": "locale_filter_inverted",
+      "status": "killed"
+    },
+    {
+      "mutant": "sort_ascending",
+      "status": "killed"
+    },
+    {
+      "mutant": "pagination_offset_ignored",
+      "status": "killed"
+    },
+    {
+      "mutant": "query_synonyms_dropped",
+      "status": "killed"
+    },
+    {
+      "mutant": "checkpoint_resume_skipped",
+      "status": "killed"
+    },
+    {
+      "mutant": "validation_overlap_inverted",
+      "status": "killed"
+    },
+    {
+      "mutant": "rollback_always_false",
+      "status": "killed"
+    }
+  ]
+}

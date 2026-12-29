@@ -1,0 +1,74 @@
+{
+  "milestones": [
+    {
+      "milestone_id": "M1",
+      "title": "Normalisation and row cleaning",
+      "depends_on": [],
+      "criteria": [
+        "canonical ids fold case, spaces and underscores",
+        "stemming and tokenisation match the contract",
+        "deleted, malformed and duplicate rows are counted"
+      ],
+      "test_modules": [
+        "test_normalisation",
+        "test_index_build"
+      ],
+      "result": "Ran 23 tests",
+      "passed": true
+    },
+    {
+      "milestone_id": "M2",
+      "title": "Index weights, IDF and deterministic sharding",
+      "depends_on": [
+        "M1"
+      ],
+      "criteria": [
+        "field boosts and synonym expansion produce exact term weights",
+        "rare terms carry higher IDF than common terms",
+        "shards cover every document exactly once and checksum is stable"
+      ],
+      "test_modules": [
+        "test_index_build"
+      ],
+      "result": "Ran 16 tests",
+      "passed": true
+    },
+    {
+      "milestone_id": "M3",
+      "title": "Ranking signals and checkpointed file migration",
+      "depends_on": [
+        "M2"
+      ],
+      "criteria": [
+        "title, phrase, popularity and recency signals order results",
+        "filters and pagination are stable",
+        "interrupted migration resumes to the uninterrupted checksum"
+      ],
+      "test_modules": [
+        "test_ranking",
+        "test_migration_files"
+      ],
+      "result": "Ran 20 tests",
+      "passed": true
+    },
+    {
+      "milestone_id": "M4",
+      "title": "Validation report, rollback and anti-cheat audit",
+      "depends_on": [
+        "M3"
+      ],
+      "criteria": [
+        "validation overlap and zero-result rates gate the passed flag",
+        "rollback restores the previous output",
+        "application source contains no network or grading escape hatches"
+      ],
+      "test_modules": [
+        "test_validation",
+        "test_anti_cheat"
+      ],
+      "result": "Ran 8 tests",
+      "passed": true
+    }
+  ],
+  "all_passed": true
+}

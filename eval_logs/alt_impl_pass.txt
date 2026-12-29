@@ -1,0 +1,56 @@
+test_application_source_has_no_escape_hatches (test_anti_cheat.AntiCheatTests.test_application_source_has_no_escape_hatches) ... ok
+test_container_copies_only_application (test_anti_cheat.AntiCheatTests.test_container_copies_only_application) ... ok
+test_licence_files_are_present_and_permissive (test_anti_cheat.AntiCheatTests.test_licence_files_are_present_and_permissive) ... ok
+test_deleted_checked_after_malformed (test_index_build.DedupeRuleTests.test_deleted_checked_after_malformed) ... ok
+test_older_row_never_replaces_newer (test_index_build.DedupeRuleTests.test_older_row_never_replaces_newer) ... ok
+test_tie_goes_to_popularity_then_later_row (test_index_build.DedupeRuleTests.test_tie_goes_to_popularity_then_later_row) ... ok
+test_accented_row_indexed_with_clamped_popularity (test_index_build.SeedBuildTests.test_accented_row_indexed_with_clamped_popularity) ... ok
+test_checksum_is_stable_and_order_insensitive (test_index_build.SeedBuildTests.test_checksum_is_stable_and_order_insensitive) ... ok
+test_deleted_and_malformed_rows_absent (test_index_build.SeedBuildTests.test_deleted_and_malformed_rows_absent) ... ok
+test_duplicate_winner_is_newer_row (test_index_build.SeedBuildTests.test_duplicate_winner_is_newer_row) ... ok
+test_shards_cover_every_document_once (test_index_build.SeedBuildTests.test_shards_cover_every_document_once) ... ok
+test_version_and_manifest_counts (test_index_build.SeedBuildTests.test_version_and_manifest_counts) ... ok
+test_checksum_matches_specified_payload (test_index_build.WeightAndIdfTests.test_checksum_matches_specified_payload) ... ok
+test_defaults_for_missing_fields (test_index_build.WeightAndIdfTests.test_defaults_for_missing_fields) ... ok
+test_dict_synonyms_expand_both_ways (test_index_build.WeightAndIdfTests.test_dict_synonyms_expand_both_ways) ... ok
+test_empty_input_and_bad_shard_count (test_index_build.WeightAndIdfTests.test_empty_input_and_bad_shard_count) ... ok
+test_field_boosts_and_synonym_expansion (test_index_build.WeightAndIdfTests.test_field_boosts_and_synonym_expansion) ... ok
+test_idf_rewards_rare_terms (test_index_build.WeightAndIdfTests.test_idf_rewards_rare_terms) ... ok
+test_input_rows_are_not_mutated (test_index_build.WeightAndIdfTests.test_input_rows_are_not_mutated) ... ok
+test_bad_inputs_raise (test_migration_files.MigrationFileTests.test_bad_inputs_raise) ... ok
+test_full_migration_matches_direct_build (test_migration_files.MigrationFileTests.test_full_migration_matches_direct_build) ... ok
+test_interrupt_then_resume_equals_uninterrupted (test_migration_files.MigrationFileTests.test_interrupt_then_resume_equals_uninterrupted) ... ok
+test_rerun_is_idempotent_and_keeps_backup (test_migration_files.MigrationFileTests.test_rerun_is_idempotent_and_keeps_backup) ... ok
+test_resume_continues_from_checkpoint_not_restart (test_migration_files.MigrationFileTests.test_resume_continues_from_checkpoint_not_restart) ... ok
+test_rollback_restores_previous_output (test_migration_files.MigrationFileTests.test_rollback_restores_previous_output) ... ok
+test_messy_id_is_normalised (test_normalisation.CanonicalIdTests.test_messy_id_is_normalised) ... ok
+test_non_string_id_is_empty (test_normalisation.CanonicalIdTests.test_non_string_id_is_empty) ... ok
+test_suffix_rules_in_order (test_normalisation.StemTests.test_suffix_rules_in_order) ... ok
+test_accents_case_and_punctuation (test_normalisation.TokenizeTests.test_accents_case_and_punctuation) ... ok
+test_duplicates_and_order_preserved (test_normalisation.TokenizeTests.test_duplicates_and_order_preserved) ... ok
+test_non_string_input (test_normalisation.TokenizeTests.test_non_string_input) ... ok
+test_stopwords_dropped_before_stemming (test_normalisation.TokenizeTests.test_stopwords_dropped_before_stemming) ... ok
+test_category_and_locale_filters (test_ranking.RankingTests.test_category_and_locale_filters) ... ok
+test_empty_and_stopword_queries_return_nothing (test_ranking.RankingTests.test_empty_and_stopword_queries_return_nothing) ... ok
+test_invalid_pagination_raises (test_ranking.RankingTests.test_invalid_pagination_raises) ... ok
+test_pagination_is_stable_and_disjoint (test_ranking.RankingTests.test_pagination_is_stable_and_disjoint) ... ok
+test_phrase_bonus_lifts_exact_title (test_ranking.RankingTests.test_phrase_bonus_lifts_exact_title) ... ok
+test_popularity_and_recency_signals (test_ranking.RankingTests.test_popularity_and_recency_signals) ... ok
+test_popularity_cap_limits_signal (test_ranking.RankingTests.test_popularity_cap_limits_signal) ... ok
+test_popularity_signal_alone_orders_equal_text (test_ranking.RankingTests.test_popularity_signal_alone_orders_equal_text) ... ok
+test_query_side_synonym_weight_contributes_score (test_ranking.RankingTests.test_query_side_synonym_weight_contributes_score) ... ok
+test_recency_signal_alone_orders_equal_text (test_ranking.RankingTests.test_recency_signal_alone_orders_equal_text) ... ok
+test_seed_query_surfaces_expected_family (test_ranking.RankingTests.test_seed_query_surfaces_expected_family) ... ok
+test_synonym_query_finds_indexed_term (test_ranking.RankingTests.test_synonym_query_finds_indexed_term) ... ok
+test_ties_break_by_popularity_then_id (test_ranking.RankingTests.test_ties_break_by_popularity_then_id) ... ok
+test_title_match_beats_body_match (test_ranking.RankingTests.test_title_match_beats_body_match) ... ok
+test_empty_legacy_list_excluded_from_overlap (test_validation.ValidationTests.test_empty_legacy_list_excluded_from_overlap) ... ok
+test_empty_query_set (test_validation.ValidationTests.test_empty_query_set) ... ok
+test_exact_overlap_is_one (test_validation.ValidationTests.test_exact_overlap_is_one) ... ok
+test_seed_queries_report (test_validation.ValidationTests.test_seed_queries_report) ... ok
+test_thresholds_gate_passed_flag (test_validation.ValidationTests.test_thresholds_gate_passed_flag) ... ok
+
+----------------------------------------------------------------------
+Ran 51 tests
+
+OK
