@@ -4,7 +4,7 @@
       "id": "M1",
       "title": "Normalisation and row cleaning",
       "depends_on": [],
-      "checkpoint": "checkpoints/m1/checkpoint.json",
+      "checkpoint_dir": "checkpoints/m1",
       "tests": [
         "tests/test_normalisation.py",
         "tests/test_index_build.py"
@@ -16,7 +16,7 @@
       "depends_on": [
         "M1"
       ],
-      "checkpoint": "checkpoints/m2/checkpoint.json",
+      "checkpoint_dir": "checkpoints/m2",
       "tests": [
         "tests/test_index_build.py"
       ]
@@ -27,7 +27,7 @@
       "depends_on": [
         "M2"
       ],
-      "checkpoint": "checkpoints/m3/checkpoint.json",
+      "checkpoint_dir": "checkpoints/m3",
       "tests": [
         "tests/test_ranking.py",
         "tests/test_migration_files.py"
@@ -39,7 +39,7 @@
       "depends_on": [
         "M3"
       ],
-      "checkpoint": "checkpoints/m4/checkpoint.json",
+      "checkpoint_dir": "checkpoints/m4",
       "tests": [
         "tests/test_validation.py",
         "tests/test_anti_cheat.py"

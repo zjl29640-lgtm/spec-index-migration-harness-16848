@@ -22,7 +22,7 @@ def main():
                        cwd=work, check=True)
         for node in dag["milestones"]:
             checkpoint = json.loads(
-                (ROOT / node["checkpoint"]).read_text(encoding="utf-8"))
+                (ROOT / node["checkpoint_dir"] / "checkpoint.json").read_text(encoding="utf-8"))
             modules = checkpoint["test_modules"]
             run = subprocess.run(
                 [sys.executable, "-m", "unittest", "-v"] +
