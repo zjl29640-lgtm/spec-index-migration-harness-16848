@@ -1,0 +1,13 @@
+{
+  "milestone_id": "M1",
+  "criteria": [
+    "canonical ids fold case, spaces and underscores",
+    "stemming and tokenisation match the contract",
+    "deleted, malformed and duplicate rows are counted"
+  ],
+  "test_modules": [
+    "test_normalisation",
+    "test_index_build"
+  ],
+  "replay_command": "python3 eval_logs/milestone_replay.py"
+}

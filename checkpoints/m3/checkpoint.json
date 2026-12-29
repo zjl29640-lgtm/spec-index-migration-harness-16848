@@ -1,0 +1,13 @@
+{
+  "milestone_id": "M3",
+  "criteria": [
+    "title, phrase, popularity and recency signals order results",
+    "filters and pagination are stable",
+    "interrupted migration resumes to the uninterrupted checksum"
+  ],
+  "test_modules": [
+    "test_ranking",
+    "test_migration_files"
+  ],
+  "replay_command": "python3 eval_logs/milestone_replay.py"
+}

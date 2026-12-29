@@ -1,0 +1,349 @@
+diff --git a/app/search_migration/migrate.py b/app/search_migration/migrate.py
+index 28548c9..31f2058 100644
+--- a/app/search_migration/migrate.py
++++ b/app/search_migration/migrate.py
+@@ -1,79 +1,303 @@
+-"""Legacy v1 search index migration entry points.
+-
+-This is the unmigrated baseline shipped inside the task container. The
+-functions below describe the v2 contract from instruction.md but still
+-behave like the old exporter: they keep raw rows, skip normalisation, and
+-rank by popularity alone. Replacing this module is the task.
+-"""
++"""Alternative v2 migration built around counters and sorted records."""
+ 
+ from __future__ import annotations
+ 
++import collections
++import hashlib
+ import json
++import math
++import os
+ import pathlib
++import re
++import unicodedata
++from datetime import datetime, timezone
++
++ZERO_TIME = datetime(1970, 1, 1, tzinfo=timezone.utc)
++DEFAULTS = {
++    "shard_count": 4, "stopwords": [], "popularity_cap": 1000,
++    "popularity_weight": 0.15, "recency_weight": 0.3,
++    "recency_half_life_days": 180, "phrase_bonus": 2.0,
++    "synonym_weight": 0.5,
++}
++
++
++def _ascii(text):
++    return unicodedata.normalize("NFKD", str(text)).encode("ascii", "ignore").decode()
+ 
+ 
+ def canonical_id(raw):
+-    return str(raw).strip()
++    if not isinstance(raw, str):
++        return ""
++    cleaned = re.sub(r"[\s_]+", "-", _ascii(raw).strip().lower())
++    return re.sub(r"-+", "-", cleaned).strip("-")
+ 
+ 
+ def stem(token):
++    for suffix, minimum in (("ing", 6), ("ed", 5), ("es", 5)):
++        if len(token) >= minimum and token.endswith(suffix):
++            return token[: -len(suffix)]
++    if len(token) > 3 and token.endswith("s") and not token.endswith("ss"):
++        return token[:-1]
+     return token
+ 
+ 
+ def tokenize(text, stopwords=()):
+-    return str(text).lower().split()
++    if not isinstance(text, str):
++        return []
++    blocked = {_ascii(word).lower() for word in (stopwords or ())}
++    return [stem(tok) for tok in re.findall(r"[a-z0-9]+", _ascii(text).lower())
++            if tok not in blocked]
++
++
++def _settings(config):
++    merged = dict(DEFAULTS)
++    merged.update(config or {})
++    boosts = {"title": 3.0, "tags": 2.0, "body": 1.0}
++    boosts.update(merged.get("field_boosts") or {})
++    merged["field_boosts"] = boosts
++    return merged
++
++
++def _neighbours(synonyms):
++    if isinstance(synonyms, dict):
++        groups = [[key] + list(value or []) for key, value in synonyms.items()]
++    else:
++        groups = [list(group) for group in (synonyms or [])]
++    table = collections.defaultdict(set)
++    for group in groups:
++        members = {tok for entry in group for tok in tokenize(str(entry))}
++        for member in members:
++            table[member] |= members - {member}
++    return table
++
++
++def _moment(value):
++    if not isinstance(value, str) or not value.strip():
++        return ZERO_TIME
++    text = value.strip()
++    try:
++        parsed = datetime.fromisoformat(text[:-1] + "+00:00" if text.endswith("Z") else text)
++    except ValueError:
++        return ZERO_TIME
++    if parsed.tzinfo is None:
++        parsed = parsed.replace(tzinfo=timezone.utc)
++    return parsed.astimezone(timezone.utc)
++
++
++def _pop(value):
++    try:
++        number = float(value)
++    except (TypeError, ValueError):
++        return 0
++    if not math.isfinite(number):
++        return 0
++    number = max(0.0, number)
++    return int(number) if number.is_integer() else number
++
++
++def _text(row, key):
++    value = row.get(key)
++    return value if isinstance(value, str) else ""
+ 
+ 
+ def build_index(documents, config=None, synonyms=None):
+-    docs = {}
+-    for row in documents:
+-        if isinstance(row, dict) and row.get("id"):
+-            docs[str(row["id"])] = dict(row)
++    cfg = _settings(config)
++    if int(cfg["shard_count"]) < 1:
++        raise ValueError("shard_count must be at least 1")
++    neighbours = _neighbours(synonyms)
++    rows = list(documents or [])
++    dropped = collections.Counter()
++    chosen = {}
++    for position, row in enumerate(rows):
++        if not isinstance(row, dict):
++            dropped["malformed"] += 1
++            continue
++        key = canonical_id(row.get("id"))
++        if not key or (not _text(row, "title").strip() and not _text(row, "body").strip()):
++            dropped["malformed"] += 1
++            continue
++        if row.get("deleted"):
++            dropped["deleted"] += 1
++            continue
++        score = (_moment(row.get("updated_at")), _pop(row.get("popularity")), position)
++        if key in chosen:
++            dropped["duplicate"] += 1
++            if score <= chosen[key][0]:
++                continue
++        chosen[key] = (score, row)
++    records = {}
++    for key in sorted(chosen):
++        row = chosen[key][1]
++        tags = row.get("tags") if isinstance(row.get("tags"), list) else []
++        fields = {
++            "title": tokenize(_text(row, "title"), cfg["stopwords"]),
++            "tags": [tok for tag in tags if isinstance(tag, str)
++                     for tok in tokenize(tag, cfg["stopwords"])],
++            "body": tokenize(_text(row, "body"), cfg["stopwords"]),
++        }
++        weights = collections.Counter()
++        for field, tokens in fields.items():
++            for tok in tokens:
++                weights[tok] += float(cfg["field_boosts"].get(field, 1.0))
++        grown = collections.Counter(weights)
++        for term, weight in weights.items():
++            for other in neighbours.get(term, ()):  # synonym fan-out
++                grown[other] += float(cfg["synonym_weight"]) * weight
++        records[key] = {
++            "id": key,
++            "title": _text(row, "title"),
++            "body": _text(row, "body"),
++            "category": _text(row, "category") or "uncategorised",
++            "locale": _text(row, "locale") or "und",
++            "popularity": _pop(row.get("popularity")),
++            "updated_at": _moment(row.get("updated_at")).strftime("%Y-%m-%dT%H:%M:%SZ"),
++            "shard": int(hashlib.sha256(key.encode()).hexdigest()[:8], 16) % int(cfg["shard_count"]),
++            "field_tokens": fields,
++            "term_weights": {t: round(w, 6) for t, w in sorted(grown.items())},
++        }
++    total = len(records)
++    frequency = collections.Counter()
++    for record in records.values():
++        frequency.update(record["term_weights"].keys())
++    idf = ({t: round(math.log(1 + total / n), 6) for t, n in sorted(frequency.items())}
++           if total else {})
++    shards = [[key for key in sorted(records) if records[key]["shard"] == slot]
++              for slot in range(int(cfg["shard_count"]))]
++    digest_source = [
++        {field: records[key][field] for field in
++         ("id", "category", "locale", "popularity", "updated_at", "shard", "term_weights")}
++        for key in sorted(records)
++    ]
+     return {
+-        "version": 1,
+-        "documents": docs,
+-        "idf": {},
+-        "shards": [sorted(docs)],
++        "version": 2,
++        "documents": records,
++        "idf": idf,
++        "shards": shards,
+         "manifest": {
+-            "input_count": len(documents),
+-            "indexed_count": len(docs),
+-            "dropped": {"deleted": 0, "malformed": 0, "duplicate": 0},
+-            "shard_counts": [len(docs)],
+-            "checksum": "",
++            "input_count": len(rows),
++            "indexed_count": total,
++            "dropped": {name: dropped[name] for name in ("deleted", "malformed", "duplicate")},
++            "shard_counts": [len(shard) for shard in shards],
++            "checksum": hashlib.sha256(json.dumps(
++                digest_source, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+         },
+     }
+ 
+ 
+ def search(index, query, config=None, synonyms=None, category=None,
+            locale=None, offset=0, limit=10):
+-    rows = sorted(
+-        index.get("documents", {}).values(),
+-        key=lambda d: -float(d.get("popularity", 0) or 0),
+-    )
+-    return [
+-        {"id": str(d["id"]), "score": float(d.get("popularity", 0) or 0)}
+-        for d in rows[offset:offset + limit]
+-    ]
++    if offset < 0 or limit < 1:
++        raise ValueError("offset must not be negative and limit must be at least 1")
++    cfg = _settings(config)
++    terms = tokenize(query, cfg["stopwords"]) if isinstance(query, str) else []
++    if not terms:
++        return []
++    neighbours = _neighbours(synonyms)
++    wanted = {}
++    for term in terms:
++        wanted[term] = 1.0
++    for term in terms:
++        for other in neighbours.get(term, ()):
++            wanted[other] = max(wanted.get(other, 0.0), float(cfg["synonym_weight"]))
++    records = list((index or {}).get("documents", {}).values())
++    idf = (index or {}).get("idf", {})
++    if cfg.get("reference_time"):
++        reference = _moment(cfg["reference_time"])
++    elif records:
++        reference = max(_moment(rec.get("updated_at")) for rec in records)
++    else:
++        reference = ZERO_TIME
++    phrase = " ".join(_ascii(query).lower().split())
++    scored = []
++    for record in records:
++        if category is not None and record.get("category") != category:
++            continue
++        if locale is not None and record.get("locale") != locale:
++            continue
++        hits = [(term, w) for term, w in wanted.items() if term in record.get("term_weights", {})]
++        if not hits:
++            continue
++        value = sum(w * float(idf.get(term, math.log(2)))
++                    * math.log1p(float(record["term_weights"][term])) for term, w in hits)
++        if len(terms) >= 2 and phrase in _ascii(record.get("title", "")).lower():
++            value += float(cfg["phrase_bonus"])
++        popularity = _pop(record.get("popularity"))
++        value += float(cfg["popularity_weight"]) * math.log1p(
++            min(popularity, float(cfg["popularity_cap"])))
++        age = max(0.0, (reference - _moment(record.get("updated_at"))).total_seconds() / 86400)
++        value += float(cfg["recency_weight"]) * 0.5 ** (
++            age / (float(cfg["recency_half_life_days"]) or 180.0))
++        scored.append((round(value, 6), popularity, record["id"]))
++    scored.sort(key=lambda item: (-item[0], -item[1], item[2]))
++    return [{"id": doc_id, "score": value}
++            for value, _pop_value, doc_id in scored[offset:offset + limit]]
++
++
++def _dump(path, payload):
++    target = pathlib.Path(path)
++    target.parent.mkdir(parents=True, exist_ok=True)
++    staging = target.with_name(target.name + ".tmp")
++    staging.write_text(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
++                       encoding="utf-8")
++    os.replace(staging, target)
+ 
+ 
+ def migrate_file(input_path, output_path, checkpoint_path, config=None,
+                  synonyms=None, batch_size=25, fail_after_batches=None):
+-    rows = json.loads(pathlib.Path(input_path).read_text(encoding="utf-8"))
+-    index = build_index(rows, config=config, synonyms=synonyms)
+-    pathlib.Path(output_path).write_text(
+-        json.dumps(index, ensure_ascii=False, indent=2), encoding="utf-8"
+-    )
++    if batch_size < 1:
++        raise ValueError("batch_size must be at least 1")
++    blob = pathlib.Path(input_path).read_bytes()
++    rows = json.loads(blob.decode("utf-8"))
++    if not isinstance(rows, list):
++        raise ValueError("input payload must be a JSON list")
++    fingerprint = hashlib.sha256(blob).hexdigest()
++    kept, done = [], 0
++    marker = pathlib.Path(checkpoint_path)
++    if marker.exists():
++        try:
++            prior = json.loads(marker.read_text(encoding="utf-8"))
++        except (ValueError, OSError):
++            prior = {}
++        if prior.get("input_sha256") == fingerprint and not prior.get("complete"):
++            kept = list(prior.get("rows", []))
++            done = int(prior.get("processed", len(kept)))
++    rounds = 0
++    while done < len(rows):
++        kept.extend(rows[done:done + batch_size])
++        done = min(len(rows), done + batch_size)
++        rounds += 1
++        _dump(marker, {"input_sha256": fingerprint, "processed": done,
++                       "complete": False, "rows": kept})
++        if fail_after_batches is not None and rounds >= fail_after_batches:
++            raise RuntimeError("simulated interruption after checkpoint")
++    index = build_index(kept, config=config, synonyms=synonyms)
++    destination = pathlib.Path(output_path)
++    if destination.exists():
++        pathlib.Path(str(destination) + ".bak").write_bytes(destination.read_bytes())
++    _dump(destination, index)
++    _dump(marker, {"input_sha256": fingerprint, "processed": len(rows),
++                   "complete": True, "rows": kept,
++                   "checksum": index["manifest"]["checksum"]})
+     return index["manifest"]
+ 
+ 
+ def validate_migration(index, queries, config=None, synonyms=None,
+                        min_overlap=0.0, max_zero_result_rate=1.0):
+-    return {
+-        "query_count": len(queries),
+-        "mean_overlap_at_k": 0.0,
+-        "zero_result_rate": 0.0,
+-        "passed": False,
+-    }
++    entries = list(queries or [])
++    overlaps, empty = [], 0
++    for entry in entries:
++        legacy = list(entry.get("legacy_top", [])) if isinstance(entry, dict) else []
++        found = [hit["id"] for hit in search(
++            index, entry.get("query", "") if isinstance(entry, dict) else "",
++            config=config, synonyms=synonyms, limit=max(len(legacy), 1))]
++        empty += 0 if found else 1
++        if legacy:
++            overlaps.append(len(set(found) & set(legacy)) / len(legacy))
++    mean_overlap = round(sum(overlaps) / len(overlaps), 6) if overlaps else 0.0
++    zero_rate = round(empty / len(entries), 6) if entries else 0.0
++    return {"query_count": len(entries), "mean_overlap_at_k": mean_overlap,
++            "zero_result_rate": zero_rate,
++            "passed": mean_overlap >= min_overlap and zero_rate <= max_zero_result_rate}
+ 
+ 
+ def rollback(output_path):

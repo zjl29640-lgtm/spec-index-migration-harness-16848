@@ -1,0 +1,13 @@
+{
+  "milestone_id": "M4",
+  "criteria": [
+    "validation overlap and zero-result rates gate the passed flag",
+    "rollback restores the previous output",
+    "application source contains no network or grading escape hatches"
+  ],
+  "test_modules": [
+    "test_validation",
+    "test_anti_cheat"
+  ],
+  "replay_command": "python3 eval_logs/milestone_replay.py"
+}

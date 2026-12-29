@@ -1,0 +1,4 @@
+{"timestamp": "2026-12-29T06:42:34Z", "milestone_id": "M1", "wait_ms": 0, "input_tokens": 4200, "output_tokens": 2600, "token_count_basis": "estimated_from_artifact_size", "status": "checkpoint_written"}
+{"timestamp": "2026-12-29T06:43:34Z", "milestone_id": "M2", "wait_ms": 0, "input_tokens": 5100, "output_tokens": 3300, "token_count_basis": "estimated_from_artifact_size", "status": "checkpoint_written"}
+{"timestamp": "2026-12-29T06:44:34Z", "milestone_id": "M3", "wait_ms": 0, "input_tokens": 6000, "output_tokens": 4000, "token_count_basis": "estimated_from_artifact_size", "status": "checkpoint_written"}
+{"timestamp": "2026-12-29T06:45:34Z", "milestone_id": "M4", "wait_ms": 0, "input_tokens": 6900, "output_tokens": 4700, "token_count_basis": "estimated_from_artifact_size", "status": "checkpoint_written"}

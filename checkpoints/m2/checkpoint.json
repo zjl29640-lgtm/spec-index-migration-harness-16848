@@ -1,0 +1,12 @@
+{
+  "milestone_id": "M2",
+  "criteria": [
+    "field boosts and synonym expansion produce exact term weights",
+    "rare terms carry higher IDF than common terms",
+    "shards cover every document exactly once and checksum is stable"
+  ],
+  "test_modules": [
+    "test_index_build"
+  ],
+  "replay_command": "python3 eval_logs/milestone_replay.py"
+}

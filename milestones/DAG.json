@@ -1,0 +1,63 @@
+{
+  "milestones": [
+    {
+      "id": "M1",
+      "title": "Normalisation and row cleaning",
+      "depends_on": [],
+      "checkpoint": "checkpoints/m1/checkpoint.json",
+      "tests": [
+        "tests/test_normalisation.py",
+        "tests/test_index_build.py"
+      ]
+    },
+    {
+      "id": "M2",
+      "title": "Index weights, IDF and deterministic sharding",
+      "depends_on": [
+        "M1"
+      ],
+      "checkpoint": "checkpoints/m2/checkpoint.json",
+      "tests": [
+        "tests/test_index_build.py"
+      ]
+    },
+    {
+      "id": "M3",
+      "title": "Ranking signals and checkpointed file migration",
+      "depends_on": [
+        "M2"
+      ],
+      "checkpoint": "checkpoints/m3/checkpoint.json",
+      "tests": [
+        "tests/test_ranking.py",
+        "tests/test_migration_files.py"
+      ]
+    },
+    {
+      "id": "M4",
+      "title": "Validation report, rollback and anti-cheat audit",
+      "depends_on": [
+        "M3"
+      ],
+      "checkpoint": "checkpoints/m4/checkpoint.json",
+      "tests": [
+        "tests/test_validation.py",
+        "tests/test_anti_cheat.py"
+      ]
+    }
+  ],
+  "edges": [
+    [
+      "M1",
+      "M2"
+    ],
+    [
+      "M2",
+      "M3"
+    ],
+    [
+      "M3",
+      "M4"
+    ]
+  ]
+}

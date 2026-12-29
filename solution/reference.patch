@@ -1,0 +1,423 @@
+diff --git a/app/search_migration/migrate.py b/app/search_migration/migrate.py
+index 28548c9..c2626d0 100644
+--- a/app/search_migration/migrate.py
++++ b/app/search_migration/migrate.py
+@@ -1,78 +1,374 @@
+-"""Legacy v1 search index migration entry points.
++"""V2 search index migration: normalisation, ranking, checkpointed files.
+ 
+-This is the unmigrated baseline shipped inside the task container. The
+-functions below describe the v2 contract from instruction.md but still
+-behave like the old exporter: they keep raw rows, skip normalisation, and
+-rank by popularity alone. Replacing this module is the task.
++Implements the contract in instruction.md using only the standard library.
++The migration is deterministic: identical input rows always produce the
++same document records, shard assignment, and manifest checksum.
+ """
+ 
+ from __future__ import annotations
+ 
++import hashlib
+ import json
++import math
++import os
+ import pathlib
++import re
++import shutil
++import unicodedata
++from datetime import datetime, timezone
++
++EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
++TOKEN_RE = re.compile(r"[a-z0-9]+")
++SEPARATOR_RE = re.compile(r"[\s_]+")
++HYPHEN_RE = re.compile(r"-+")
++
++
++def _fold(text):
++    decomposed = unicodedata.normalize("NFKD", str(text))
++    return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+ 
+ 
+ def canonical_id(raw):
+-    return str(raw).strip()
++    if not isinstance(raw, str):
++        return ""
++    folded = _fold(raw).strip().lower()
++    hyphenated = SEPARATOR_RE.sub("-", folded)
++    return HYPHEN_RE.sub("-", hyphenated).strip("-")
+ 
+ 
+ def stem(token):
++    if len(token) > 5 and token.endswith("ing"):
++        return token[:-3]
++    if len(token) > 4 and token.endswith("ed"):
++        return token[:-2]
++    if len(token) > 4 and token.endswith("es"):
++        return token[:-2]
++    if len(token) > 3 and token.endswith("s") and not token.endswith("ss"):
++        return token[:-1]
+     return token
+ 
+ 
+ def tokenize(text, stopwords=()):
+-    return str(text).lower().split()
++    if not isinstance(text, str):
++        return []
++    blocked = {_fold(word).lower() for word in (stopwords or ())}
++    raw_tokens = TOKEN_RE.findall(_fold(text).lower())
++    return [stem(tok) for tok in raw_tokens if tok not in blocked]
++
++
++def _config(config):
++    cfg = dict(config or {})
++    boosts = {"title": 3.0, "tags": 2.0, "body": 1.0}
++    boosts.update(cfg.get("field_boosts") or {})
++    cfg["field_boosts"] = boosts
++    cfg.setdefault("shard_count", 4)
++    cfg.setdefault("stopwords", [])
++    cfg.setdefault("popularity_cap", 1000)
++    cfg.setdefault("popularity_weight", 0.15)
++    cfg.setdefault("recency_weight", 0.3)
++    cfg.setdefault("recency_half_life_days", 180)
++    cfg.setdefault("phrase_bonus", 2.0)
++    cfg.setdefault("synonym_weight", 0.5)
++    return cfg
++
++
++def _synonym_map(synonyms):
++    groups = []
++    if isinstance(synonyms, dict):
++        for term, alternatives in synonyms.items():
++            groups.append([term] + list(alternatives or []))
++    elif synonyms:
++        groups = [list(group) for group in synonyms]
++    mapping = {}
++    for group in groups:
++        members = []
++        for entry in group:
++            members.extend(tokenize(str(entry)))
++        unique = sorted(set(members))
++        for member in unique:
++            bucket = mapping.setdefault(member, set())
++            bucket.update(other for other in unique if other != member)
++    return {term: sorted(others) for term, others in mapping.items()}
++
++
++def _parse_time(value):
++    if isinstance(value, str) and value.strip():
++        text = value.strip()
++        if text.endswith("Z"):
++            text = text[:-1] + "+00:00"
++        try:
++            parsed = datetime.fromisoformat(text)
++        except ValueError:
++            return EPOCH
++        if parsed.tzinfo is None:
++            parsed = parsed.replace(tzinfo=timezone.utc)
++        return parsed.astimezone(timezone.utc)
++    return EPOCH
++
++
++def _format_time(moment):
++    return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
++
++
++def _popularity(value):
++    try:
++        number = float(value)
++    except (TypeError, ValueError):
++        return 0
++    if math.isnan(number) or math.isinf(number):
++        return 0
++    clamped = max(0.0, number)
++    return int(clamped) if clamped == int(clamped) else clamped
++
++
++def _clean_row(row, cfg, synonym_map):
++    doc_id = canonical_id(row.get("id"))
++    title = row.get("title") if isinstance(row.get("title"), str) else ""
++    body = row.get("body") if isinstance(row.get("body"), str) else ""
++    raw_tags = row.get("tags") if isinstance(row.get("tags"), list) else []
++    tags = [tag for tag in raw_tags if isinstance(tag, str)]
++    stopwords = cfg["stopwords"]
++    field_tokens = {
++        "title": tokenize(title, stopwords),
++        "tags": [tok for tag in tags for tok in tokenize(tag, stopwords)],
++        "body": tokenize(body, stopwords),
++    }
++    weights = {}
++    for field, tokens in field_tokens.items():
++        boost = float(cfg["field_boosts"].get(field, 1.0))
++        for tok in tokens:
++            weights[tok] = weights.get(tok, 0.0) + boost
++    expanded = dict(weights)
++    synonym_weight = float(cfg["synonym_weight"])
++    for term, weight in weights.items():
++        for other in synonym_map.get(term, []):
++            expanded[other] = expanded.get(other, 0.0) + synonym_weight * weight
++    shard_seed = hashlib.sha256(doc_id.encode("utf-8")).hexdigest()[:8]
++    return {
++        "id": doc_id,
++        "title": title,
++        "body": body,
++        "category": row.get("category") if isinstance(row.get("category"), str) and row.get("category") else "uncategorised",
++        "locale": row.get("locale") if isinstance(row.get("locale"), str) and row.get("locale") else "und",
++        "popularity": _popularity(row.get("popularity")),
++        "updated_at": _format_time(_parse_time(row.get("updated_at"))),
++        "shard": int(shard_seed, 16) % int(cfg["shard_count"]),
++        "field_tokens": field_tokens,
++        "term_weights": {term: round(weight, 6) for term, weight in sorted(expanded.items())},
++    }
+ 
+ 
+ def build_index(documents, config=None, synonyms=None):
+-    docs = {}
+-    for row in documents:
+-        if isinstance(row, dict) and row.get("id"):
+-            docs[str(row["id"])] = dict(row)
++    cfg = _config(config)
++    shard_count = int(cfg["shard_count"])
++    if shard_count < 1:
++        raise ValueError("shard_count must be at least 1")
++    synonym_map = _synonym_map(synonyms)
++    rows = list(documents or [])
++    dropped = {"deleted": 0, "malformed": 0, "duplicate": 0}
++    winners = {}
++    for position, row in enumerate(rows):
++        if not isinstance(row, dict):
++            dropped["malformed"] += 1
++            continue
++        doc_id = canonical_id(row.get("id"))
++        title = row.get("title") if isinstance(row.get("title"), str) else ""
++        body = row.get("body") if isinstance(row.get("body"), str) else ""
++        if not doc_id or (not title.strip() and not body.strip()):
++            dropped["malformed"] += 1
++            continue
++        if row.get("deleted"):
++            dropped["deleted"] += 1
++            continue
++        rank = (_parse_time(row.get("updated_at")), _popularity(row.get("popularity")), position)
++        if doc_id in winners:
++            dropped["duplicate"] += 1
++            if rank <= winners[doc_id][0]:
++                continue
++        winners[doc_id] = (rank, row)
++    documents_out = {}
++    for doc_id in sorted(winners):
++        documents_out[doc_id] = _clean_row(winners[doc_id][1], cfg, synonym_map)
++    total = len(documents_out)
++    frequencies = {}
++    for record in documents_out.values():
++        for term in record["term_weights"]:
++            frequencies[term] = frequencies.get(term, 0) + 1
++    idf = {
++        term: round(math.log(1 + total / count), 6)
++        for term, count in sorted(frequencies.items())
++    } if total else {}
++    shards = [[] for _ in range(shard_count)]
++    for doc_id, record in documents_out.items():
++        shards[record["shard"]].append(doc_id)
++    for shard in shards:
++        shard.sort()
++    checksum_payload = [
++        {
++            "id": record["id"],
++            "category": record["category"],
++            "locale": record["locale"],
++            "popularity": record["popularity"],
++            "updated_at": record["updated_at"],
++            "shard": record["shard"],
++            "term_weights": record["term_weights"],
++        }
++        for record in (documents_out[key] for key in sorted(documents_out))
++    ]
++    checksum = hashlib.sha256(
++        json.dumps(checksum_payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
++    ).hexdigest()
+     return {
+-        "version": 1,
+-        "documents": docs,
+-        "idf": {},
+-        "shards": [sorted(docs)],
++        "version": 2,
++        "documents": documents_out,
++        "idf": idf,
++        "shards": shards,
+         "manifest": {
+-            "input_count": len(documents),
+-            "indexed_count": len(docs),
+-            "dropped": {"deleted": 0, "malformed": 0, "duplicate": 0},
+-            "shard_counts": [len(docs)],
+-            "checksum": "",
++            "input_count": len(rows),
++            "indexed_count": total,
++            "dropped": dropped,
++            "shard_counts": [len(shard) for shard in shards],
++            "checksum": checksum,
+         },
+     }
+ 
+ 
+ def search(index, query, config=None, synonyms=None, category=None,
+            locale=None, offset=0, limit=10):
+-    rows = sorted(
+-        index.get("documents", {}).values(),
+-        key=lambda d: -float(d.get("popularity", 0) or 0),
+-    )
+-    return [
+-        {"id": str(d["id"]), "score": float(d.get("popularity", 0) or 0)}
+-        for d in rows[offset:offset + limit]
+-    ]
++    if offset < 0:
++        raise ValueError("offset must not be negative")
++    if limit < 1:
++        raise ValueError("limit must be at least 1")
++    cfg = _config(config)
++    terms = tokenize(query, cfg["stopwords"]) if isinstance(query, str) else []
++    if not terms:
++        return []
++    synonym_map = _synonym_map(synonyms)
++    weighted = {}
++    for term in terms:
++        weighted[term] = max(weighted.get(term, 0.0), 1.0)
++    synonym_weight = float(cfg["synonym_weight"])
++    for term in terms:
++        for other in synonym_map.get(term, []):
++            weighted[other] = max(weighted.get(other, 0.0), synonym_weight)
++    documents = index.get("documents", {}) if isinstance(index, dict) else {}
++    idf = index.get("idf", {}) if isinstance(index, dict) else {}
++    if cfg.get("reference_time"):
++        reference = _parse_time(cfg["reference_time"])
++    elif documents:
++        reference = max(_parse_time(rec.get("updated_at")) for rec in documents.values())
++    else:
++        reference = EPOCH
++    phrase = " ".join(_fold(query).lower().split()) if isinstance(query, str) else ""
++    cap = float(cfg["popularity_cap"])
++    results = []
++    for record in documents.values():
++        if category is not None and record.get("category") != category:
++            continue
++        if locale is not None and record.get("locale") != locale:
++            continue
++        weights = record.get("term_weights", {})
++        text_score = 0.0
++        matched = False
++        for term, query_weight in weighted.items():
++            if term in weights:
++                matched = True
++                text_score += query_weight * float(idf.get(term, math.log(2))) * math.log1p(float(weights[term]))
++        if not matched:
++            continue
++        score = text_score
++        if len(terms) >= 2 and phrase and phrase in _fold(record.get("title", "")).lower():
++            score += float(cfg["phrase_bonus"])
++        popularity = _popularity(record.get("popularity"))
++        score += float(cfg["popularity_weight"]) * math.log1p(min(popularity, cap))
++        age_days = max(0.0, (reference - _parse_time(record.get("updated_at"))).total_seconds() / 86400.0)
++        half_life = float(cfg["recency_half_life_days"]) or 180.0
++        score += float(cfg["recency_weight"]) * (0.5 ** (age_days / half_life))
++        results.append({"id": record["id"], "score": round(score, 6), "_pop": popularity})
++    results.sort(key=lambda item: (-item["score"], -item["_pop"], item["id"]))
++    page = results[offset:offset + limit]
++    return [{"id": item["id"], "score": item["score"]} for item in page]
++
++
++def _write_json_atomic(path, payload):
++    target = pathlib.Path(path)
++    target.parent.mkdir(parents=True, exist_ok=True)
++    temporary = target.with_name(target.name + ".tmp")
++    temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
++    os.replace(temporary, target)
+ 
+ 
+ def migrate_file(input_path, output_path, checkpoint_path, config=None,
+                  synonyms=None, batch_size=25, fail_after_batches=None):
+-    rows = json.loads(pathlib.Path(input_path).read_text(encoding="utf-8"))
+-    index = build_index(rows, config=config, synonyms=synonyms)
+-    pathlib.Path(output_path).write_text(
+-        json.dumps(index, ensure_ascii=False, indent=2), encoding="utf-8"
+-    )
++    if batch_size < 1:
++        raise ValueError("batch_size must be at least 1")
++    raw = pathlib.Path(input_path).read_bytes()
++    rows = json.loads(raw.decode("utf-8"))
++    if not isinstance(rows, list):
++        raise ValueError("input payload must be a JSON list")
++    fingerprint = hashlib.sha256(raw).hexdigest()
++    collected = []
++    processed = 0
++    checkpoint = pathlib.Path(checkpoint_path)
++    if checkpoint.exists():
++        try:
++            saved = json.loads(checkpoint.read_text(encoding="utf-8"))
++        except (ValueError, OSError):
++            saved = {}
++        if saved.get("input_sha256") == fingerprint and not saved.get("complete"):
++            collected = list(saved.get("rows", []))
++            processed = int(saved.get("processed", len(collected)))
++    batches_this_run = 0
++    while processed < len(rows):
++        batch = rows[processed:processed + batch_size]
++        collected.extend(batch)
++        processed += len(batch)
++        batches_this_run += 1
++        _write_json_atomic(checkpoint, {
++            "input_sha256": fingerprint,
++            "processed": processed,
++            "complete": False,
++            "rows": collected,
++        })
++        if fail_after_batches is not None and batches_this_run >= fail_after_batches:
++            raise RuntimeError("simulated interruption after checkpoint")
++    index = build_index(collected, config=config, synonyms=synonyms)
++    output = pathlib.Path(output_path)
++    if output.exists():
++        shutil.copyfile(output, str(output) + ".bak")
++    _write_json_atomic(output, index)
++    _write_json_atomic(checkpoint, {
++        "input_sha256": fingerprint,
++        "processed": len(rows),
++        "complete": True,
++        "rows": collected,
++        "checksum": index["manifest"]["checksum"],
++    })
+     return index["manifest"]
+ 
+ 
+ def validate_migration(index, queries, config=None, synonyms=None,
+                        min_overlap=0.0, max_zero_result_rate=1.0):
++    entries = list(queries or [])
++    overlaps = []
++    zero_results = 0
++    for entry in entries:
++        legacy = list(entry.get("legacy_top", [])) if isinstance(entry, dict) else []
++        found = search(index, entry.get("query", "") if isinstance(entry, dict) else "",
++                       config=config, synonyms=synonyms,
++                       limit=max(len(legacy), 1))
++        found_ids = [item["id"] for item in found]
++        if not found_ids:
++            zero_results += 1
++        if legacy:
++            overlaps.append(len(set(found_ids) & set(legacy)) / len(legacy))
++    mean_overlap = round(sum(overlaps) / len(overlaps), 6) if overlaps else 0.0
++    zero_rate = round(zero_results / len(entries), 6) if entries else 0.0
+     return {
+-        "query_count": len(queries),
+-        "mean_overlap_at_k": 0.0,
+-        "zero_result_rate": 0.0,
+-        "passed": False,
++        "query_count": len(entries),
++        "mean_overlap_at_k": mean_overlap,
++        "zero_result_rate": zero_rate,
++        "passed": mean_overlap >= min_overlap and zero_rate <= max_zero_result_rate,
+     }
+ 
+ 
+@@ -80,5 +376,5 @@ def rollback(output_path):
+     backup = pathlib.Path(str(output_path) + ".bak")
+     if not backup.exists():
+         return False
+-    pathlib.Path(output_path).write_bytes(backup.read_bytes())
++    shutil.copyfile(backup, output_path)
+     return True
