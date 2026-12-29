@@ -64,21 +64,21 @@ def main():
                 [sys.executable, "-m", "unittest", "discover", "-s", "tests"],
                 cwd=base, capture_output=True, text=True,
                 env={"PATH": "/usr/bin:/bin", "PYTHONHASHSEED": "0"})
-            status = "killed" if run.returncode != 0 else "survived"
+            status = "detected" if run.returncode != 0 else "survived"
             results.append({"mutant": name, "status": status})
             print(f"{name}: {status}")
             target.write_text(original, encoding="utf-8")
-    killed = sum(1 for item in results if item["status"] == "killed")
+    detected = sum(1 for item in results if item["status"] == "detected")
     report = {
         "mutants_total": len(results),
-        "mutants_killed": killed,
-        "kill_rate": round(killed / len(results), 6) if results else 0.0,
+        "mutants_detected": detected,
+        "detection_rate": round(detected / len(results), 6) if results else 0.0,
         "results": results,
     }
     out = ROOT / "eval_logs/mutation_report.json"
     out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(f"mutation kill rate: {killed}/{len(results)} = {report['kill_rate']}")
-    return 0 if report["kill_rate"] >= 0.85 else 1
+    print(f"mutation detection rate: {detected}/{len(results)} = {report['detection_rate']}")
+    return 0 if report["detection_rate"] >= 0.85 else 1
 
 
 if __name__ == "__main__":

@@ -60,7 +60,7 @@
       "criteria": [
         "validation overlap and zero-result rates gate the passed flag",
         "rollback restores the previous output",
-        "application source contains no network or grading escape hatches"
+        "application source contains no network access or grading file references"
       ],
       "test_modules": [
         "test_validation",

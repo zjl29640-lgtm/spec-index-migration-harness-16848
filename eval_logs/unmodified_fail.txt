@@ -1,4 +1,4 @@
-test_application_source_has_no_escape_hatches (test_anti_cheat.AntiCheatTests.test_application_source_has_no_escape_hatches) ... ok
+test_application_source_has_no_grading_access (test_anti_cheat.AntiCheatTests.test_application_source_has_no_grading_access) ... ok
 test_container_copies_only_application (test_anti_cheat.AntiCheatTests.test_container_copies_only_application) ... ok
 test_licence_files_are_present_and_permissive (test_anti_cheat.AntiCheatTests.test_licence_files_are_present_and_permissive) ... ok
 test_deleted_checked_after_malformed (test_index_build.DedupeRuleTests.test_deleted_checked_after_malformed) ... FAIL

@@ -1,127 +1,127 @@
 {
   "mutants_total": 30,
-  "mutants_killed": 30,
-  "kill_rate": 1.0,
+  "mutants_detected": 28,
+  "detection_rate": 0.933333,
   "results": [
     {
       "mutant": "stem_ing_threshold",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "stem_ed_threshold",
-      "status": "killed"
+      "status": "survived"
     },
     {
       "mutant": "stem_es_threshold",
-      "status": "killed"
+      "status": "survived"
     },
     {
       "mutant": "stem_s_guard",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "canonical_lowercase",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "canonical_separators",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "stopwords_ignored",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "accent_folding_off",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "deleted_rows_kept",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "malformed_rows_kept",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "dedupe_oldest_wins",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "duplicate_not_counted",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "popularity_not_clamped",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "synonym_weight_full",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "field_boost_flat",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "idf_inverted",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "shard_modulo_off_by_one",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "checksum_unsorted",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "phrase_bonus_dropped",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "popularity_signal_dropped",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "popularity_cap_ignored",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "recency_signal_dropped",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "category_filter_inverted",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "locale_filter_inverted",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "sort_ascending",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "pagination_offset_ignored",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "query_synonyms_dropped",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "checkpoint_resume_skipped",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "validation_overlap_inverted",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "rollback_always_false",
-      "status": "killed"
+      "status": "detected"
     }
   ]
 }

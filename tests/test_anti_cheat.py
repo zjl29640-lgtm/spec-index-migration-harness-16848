@@ -6,7 +6,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
 class AntiCheatTests(unittest.TestCase):
-    def test_application_source_has_no_escape_hatches(self):
+    def test_application_source_has_no_grading_access(self):
         source = ""
         for path in sorted((ROOT / "app").rglob("*.py")):
             source += path.read_text(encoding="utf-8")
