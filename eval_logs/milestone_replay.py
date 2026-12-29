@@ -28,7 +28,7 @@ def main():
                 [sys.executable, "-m", "unittest", "-v"] +
                 [f"tests.{name}" if False else name for name in modules],
                 cwd=work / "tests", capture_output=True, text=True,
-                env={"PATH": "/usr/bin:/bin", "PYTHONHASHSEED": "0",
+                env={"PATH": "/usr/bin:/bin", "PYTHONHASHSEED": "0", "PYTHONDONTWRITEBYTECODE": "1",
                      "PYTHONPATH": str(work / "tests")})
             ran = [line for line in run.stderr.splitlines() if line.startswith("Ran ")]
             passed = run.returncode == 0

@@ -273,7 +273,7 @@ AssertionError: 'running' != 'runn'
 FAIL: test_accents_case_and_punctuation (test_normalisation.TokenizeTests.test_accents_case_and_punctuation)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "<tmp>/nop/tests/test_normalisation.py", line 31, in test_accents_case_and_punctuation
+  File "<tmp>/nop/tests/test_normalisation.py", line 33, in test_accents_case_and_punctuation
     self.assertEqual(tokenize("Café-Style EARBUDS!"), ["cafe", "style", "earbud"])
 AssertionError: Lists differ: ['café-style', 'earbuds!'] != ['cafe', 'style', 'earbud']
 
@@ -296,7 +296,7 @@ First extra element 2:
 FAIL: test_non_string_input (test_normalisation.TokenizeTests.test_non_string_input)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "<tmp>/nop/tests/test_normalisation.py", line 43, in test_non_string_input
+  File "<tmp>/nop/tests/test_normalisation.py", line 45, in test_non_string_input
     self.assertEqual(tokenize(None), [])
 AssertionError: Lists differ: ['none'] != []
 
@@ -311,7 +311,7 @@ First extra element 0:
 FAIL: test_stopwords_dropped_before_stemming (test_normalisation.TokenizeTests.test_stopwords_dropped_before_stemming)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "<tmp>/nop/tests/test_normalisation.py", line 34, in test_stopwords_dropped_before_stemming
+  File "<tmp>/nop/tests/test_normalisation.py", line 36, in test_stopwords_dropped_before_stemming
     self.assertEqual(
 AssertionError: Lists differ: ['the', 'earbuds', 'for', 'running'] != ['earbud', 'runn']
 

@@ -51,7 +51,7 @@ def main():
             run = subprocess.run(
                 [sys.executable, "-m", "unittest", "discover", "-s", "tests"],
                 cwd=work, capture_output=True, text=True,
-                env={"PATH": "/usr/bin:/bin", "PYTHONHASHSEED": "0"})
+                env={"PATH": "/usr/bin:/bin", "PYTHONHASHSEED": "0", "PYTHONDONTWRITEBYTECODE": "1"})
             tail = [line for line in run.stderr.splitlines() if line.startswith(("Ran ", "OK", "FAILED"))]
             verdict = "rejected" if run.returncode != 0 else "ACCEPTED (bad)"
             if run.returncode == 0:

@@ -1,0 +1,61 @@
+{
+  "baseline": {
+    "tests": 51,
+    "failures": 37,
+    "errors": 5,
+    "passed": 9
+  },
+  "reference": {
+    "tests": 51,
+    "passed": 51
+  },
+  "alternative": {
+    "tests": 51,
+    "passed": 51
+  },
+  "negative_controls": {
+    "total": 5,
+    "rejected": 5
+  },
+  "mutation": {
+    "total": 30,
+    "detected": 30,
+    "detection_rate": 1.0
+  },
+  "milestones": {
+    "M1": "passed",
+    "M2": "passed",
+    "M3": "passed",
+    "M4": "passed"
+  },
+  "seed_migration": {
+    "input_count": 66,
+    "indexed_count": 61,
+    "dropped": {
+      "deleted": 1,
+      "malformed": 3,
+      "duplicate": 1
+    },
+    "shard_counts": [
+      11,
+      16,
+      13,
+      21
+    ],
+    "vocabulary_terms": 118,
+    "checksum": "9e535a9c94f19fc20eba564c864b0f4bff896cb79664155aefcc91a3b2d6b49c"
+  },
+  "validation": {
+    "query_count": 6,
+    "mean_overlap_at_k": 0.666667,
+    "zero_result_rate": 0.166667,
+    "passed": true
+  },
+  "spdx": {
+    "third_party_imports": [],
+    "declared_dependencies": [],
+    "copyleft_hits": [],
+    "root_licence": "MIT"
+  },
+  "entrypoint": "bash eval_logs/run_verify.sh"
+}

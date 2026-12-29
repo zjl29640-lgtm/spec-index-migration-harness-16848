@@ -63,7 +63,7 @@ def main():
             run = subprocess.run(
                 [sys.executable, "-m", "unittest", "discover", "-s", "tests"],
                 cwd=base, capture_output=True, text=True,
-                env={"PATH": "/usr/bin:/bin", "PYTHONHASHSEED": "0"})
+                env={"PATH": "/usr/bin:/bin", "PYTHONHASHSEED": "0", "PYTHONDONTWRITEBYTECODE": "1"})
             status = "detected" if run.returncode != 0 else "survived"
             results.append({"mutant": name, "status": status})
             print(f"{name}: {status}")

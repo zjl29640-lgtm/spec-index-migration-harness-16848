@@ -15,7 +15,9 @@ Layout:
 4. `tests/` is the behaviour-only grading suite.
 5. `milestones/` and `checkpoints/` hold the M1 to M4 breakdown, dependency
    graph, and replay checkpoints.
-6. `eval_logs/` holds the verification entrypoint and the recorded evidence
+6. `docs/architecture.md` records the data flow, invariants, failure
+   modes, and scaling notes behind the contract.
+7. `eval_logs/` holds the verification entrypoint and the recorded evidence
    logs. Run `bash eval_logs/run_verify.sh` from the repository root to
    reproduce every check locally.
 

@@ -19,6 +19,8 @@ class StemTests(unittest.TestCase):
     def test_suffix_rules_in_order(self):
         self.assertEqual(stem("running"), "runn")
         self.assertEqual(stem("cushioned"), "cushion")
+        self.assertEqual(stem("sealed"), "seal")
+        self.assertEqual(stem("boxes"), "box")
         self.assertEqual(stem("shoes"), "sho")
         self.assertEqual(stem("earbuds"), "earbud")
         self.assertEqual(stem("glass"), "glass")
