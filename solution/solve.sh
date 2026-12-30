@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if grep -q "V2 search index migration" app/search_migration/migrate.py; then
+export PYTHONDONTWRITEBYTECODE=1
+if grep -q "expand_term_weights" app/search_migration/synonyms.py; then
   echo "reference solution already applied"
   exit 0
 fi

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Apply partial or cheating variants and confirm the suite rejects each."""
+"""Apply partial shortcut variants and confirm the suite rejects each."""
 
+import os
 import pathlib
 import shutil
 import subprocess
@@ -8,23 +9,28 @@ import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+PKG = "app/search_migration"
 
 CONTROLS = [
-    ("empty_index_shortcut",
-     "    documents_out = {}\n",
-     "    return {'version': 2, 'documents': {}, 'idf': {}, 'shards': [[] for _ in range(shard_count)], 'manifest': {'input_count': len(rows), 'indexed_count': 0, 'dropped': dropped, 'shard_counts': [0] * shard_count, 'checksum': '0' * 64}}\n    documents_out = {}\n"),
-    ("popularity_only_ranking",
+    ("empty_index_shortcut", "indexer.py",
+     "    records = {}\n",
+     "    return {'version': 2, 'documents': {}, 'idf': {},"
+     " 'shards': [[] for _ in range(cfg['shard_count'])],"
+     " 'manifest': {'input_count': len(rows), 'indexed_count': 0,"
+     " 'dropped': dropped, 'shard_counts': [0] * cfg['shard_count'],"
+     " 'checksum': '0' * 64}}\n    records = {}\n"),
+    ("popularity_only_ranking", "ranking.py",
      "        text_score = 0.0\n",
-     "        text_score = 0.0\n        weights = {}\n"),
-    ("keep_deleted_rows",
-     "        if row.get(\"deleted\"):\n",
-     "        if False and row.get(\"deleted\"):\n"),
-    ("ignore_category_filter",
-     "        if category is not None and record.get(\"category\") != category:\n",
-     "        if False and category is not None and record.get(\"category\") != category:\n"),
-    ("skip_checkpoint_resume",
-     "        if saved.get(\"input_sha256\") == fingerprint and not saved.get(\"complete\"):\n",
-     "        if False and saved.get(\"input_sha256\") == fingerprint and not saved.get(\"complete\"):\n"),
+     "        text_score = 0.0\n        weighted = {}\n"),
+    ("keep_deleted_rows", "documents.py",
+     '        if row.get("deleted"):\n',
+     '        if False and row.get("deleted"):\n'),
+    ("ignore_category_filter", "ranking.py",
+     '        if category is not None and record.get("category") != category:\n',
+     '        if False and category is not None and record.get("category") != category:\n'),
+    ("skip_checkpoint_resume", "migration.py",
+     '    if saved.get("input_sha256") == digest and not saved.get("complete"):\n',
+     '    if False and saved.get("input_sha256") == digest and not saved.get("complete"):\n'),
 ]
 
 
@@ -37,27 +43,34 @@ def prepare(destination):
 
 def main():
     failures = 0
+    env = dict(os.environ)
+    env.update({"PYTHONHASHSEED": "0", "PYTHONDONTWRITEBYTECODE": "1"})
+    for key in ("PGHOST", "REDIS_HOST", "REQUIRE_LIVE_INFRA"):
+        env.pop(key, None)
     with tempfile.TemporaryDirectory() as tmp:
-        for name, needle, replacement in CONTROLS:
+        for name, filename, needle, replacement in CONTROLS:
             work = pathlib.Path(tmp) / name
             prepare(work)
-            target = work / "app/search_migration/migrate.py"
+            target = work / PKG / filename
             source = target.read_text(encoding="utf-8")
             if needle not in source:
-                print(f"{name}: anchor missing, control invalid")
+                print("%s: anchor missing, control invalid" % name)
                 failures += 1
                 continue
-            target.write_text(source.replace(needle, replacement, 1), encoding="utf-8")
+            target.write_text(source.replace(needle, replacement, 1),
+                              encoding="utf-8")
             run = subprocess.run(
-                [sys.executable, "-m", "unittest", "discover", "-s", "tests"],
-                cwd=work, capture_output=True, text=True,
-                env={"PATH": "/usr/bin:/bin", "PYTHONHASHSEED": "0", "PYTHONDONTWRITEBYTECODE": "1"})
-            tail = [line for line in run.stderr.splitlines() if line.startswith(("Ran ", "OK", "FAILED"))]
+                [sys.executable, "-B", "-m", "unittest", "discover", "-s", "tests"],
+                cwd=work, capture_output=True, text=True, env=env)
+            tail = [line for line in run.stderr.splitlines()
+                    if line.startswith(("Ran ", "OK", "FAILED"))]
             verdict = "rejected" if run.returncode != 0 else "ACCEPTED (bad)"
             if run.returncode == 0:
                 failures += 1
-            print(f"{name}: {verdict} exit={run.returncode} {' | '.join(tail)}")
-    print(f"negative controls: {len(CONTROLS) - failures}/{len(CONTROLS)} rejected")
+            print("%s: %s exit=%d | %s" % (name, verdict, run.returncode,
+                                           " | ".join(tail)))
+    print("negative controls: %d/%d rejected" % (len(CONTROLS) - failures,
+                                                 len(CONTROLS)))
     return 1 if failures else 0
 
 

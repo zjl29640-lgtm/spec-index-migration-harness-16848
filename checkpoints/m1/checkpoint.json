@@ -9,5 +9,6 @@
     "test_normalisation",
     "test_index_build"
   ],
-  "replay_command": "python3 eval_logs/milestone_replay.py"
+  "replay_command": "python3 eval_logs/milestone_replay.py",
+  "verify_script": "checkpoints/m1/verify.sh"
 }

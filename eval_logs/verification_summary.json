@@ -1,32 +1,48 @@
 {
+  "version": "3.0.0",
   "baseline": {
-    "tests": 51,
-    "failures": 37,
-    "errors": 5,
-    "passed": 9
+    "tests": 61,
+    "failures": 32,
+    "errors": 2,
+    "skipped": 3,
+    "passed": 24
   },
   "reference": {
-    "tests": 51,
-    "passed": 51
+    "tests": 61,
+    "passed": 58,
+    "skipped": 3
   },
   "alternative": {
-    "tests": 51,
-    "passed": 51
+    "tests": 61,
+    "passed": 58,
+    "skipped": 3
+  },
+  "live_integration": {
+    "tests": 3,
+    "runner": "docker compose run --rm verify"
   },
   "negative_controls": {
     "total": 5,
     "rejected": 5
   },
   "mutation": {
-    "total": 30,
-    "detected": 30,
-    "detection_rate": 1.0
+    "total": 32,
+    "killed": 32,
+    "kill_rate": 1.0
   },
   "milestones": {
     "M1": "passed",
     "M2": "passed",
     "M3": "passed",
     "M4": "passed"
+  },
+  "patch_similarity": 0.2445,
+  "source": {
+    "files": 21,
+    "bytes": 62611,
+    "orphan_modules": [],
+    "duplicate_line_rate": 0.183869,
+    "duplicate_files": []
   },
   "seed_migration": {
     "input_count": 66,
@@ -52,8 +68,18 @@
     "passed": true
   },
   "spdx": {
-    "third_party_imports": [],
-    "declared_dependencies": [],
+    "third_party_imports": [
+      "pg8000",
+      "redis"
+    ],
+    "declared_dependencies": [
+      "asn1crypto==1.5.1",
+      "pg8000==1.31.2",
+      "python-dateutil==4.0.0",
+      "redis==5.2.1",
+      "scramp==1.5.0",
+      "tzdata==2026.6"
+    ],
     "copyleft_hits": [],
     "root_licence": "MIT"
   },

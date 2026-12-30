@@ -1,11 +1,128 @@
 services:
+  db:
+    image: postgres:16.4-alpine
+    environment:
+      POSTGRES_USER: search
+      POSTGRES_PASSWORD: search
+      POSTGRES_DB: search
+    volumes:
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U search -d search"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  cache:
+    image: redis:7.2-alpine
+    command: ["redis-server", "--appendonly", "no"]
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: spec-index-migration-harness:3.0.0
+    environment:
+      PYTHONPATH: /workspace/app
+      PYTHONDONTWRITEBYTECODE: "1"
+      PGHOST: db
+      PGPORT: "5432"
+      PGUSER: search
+      PGPASSWORD: search
+      PGDATABASE: search
+      REDIS_HOST: cache
+      REDIS_PORT: "6379"
+      API_HOST: 0.0.0.0
+      API_PORT: "8080"
+      REQUIRE_LIVE_INFRA: "1"
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    networks:
+      - internal
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD", "python3", "-B", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      interval: 3s
+      timeout: 4s
+      retries: 30
+      start_period: 5s
+    command: ["python3", "-B", "app/main.py", "serve"]
+
   solve:
     build:
       context: .
       dockerfile: Dockerfile
-    image: spec-index-migration-harness:local
+    image: spec-index-migration-harness:3.0.0
     working_dir: /workspace
     environment:
       PYTHONPATH: /workspace/app
-    network_mode: none
-    command: ["python3", "-c", "import search_migration; print('ready')"]
+      PYTHONDONTWRITEBYTECODE: "1"
+      PGHOST: db
+      PGPORT: "5432"
+      PGUSER: search
+      PGPASSWORD: search
+      PGDATABASE: search
+      REDIS_HOST: cache
+      REDIS_PORT: "6379"
+      API_BASE_URL: http://api:8080
+    volumes:
+      - ./app:/workspace/app
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    networks:
+      - internal
+    command: ["sleep", "infinity"]
+
+  verify:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: spec-index-migration-harness:3.0.0
+    working_dir: /workspace
+    environment:
+      PYTHONPATH: /workspace/app:/workspace/tests
+      PYTHONDONTWRITEBYTECODE: "1"
+      PGHOST: db
+      PGPORT: "5432"
+      PGUSER: search
+      PGPASSWORD: search
+      PGDATABASE: search
+      REDIS_HOST: cache
+      REDIS_PORT: "6379"
+      API_BASE_URL: http://api:8080
+      REQUIRE_LIVE_INFRA: "1"
+    volumes:
+      - ./tests:/workspace/tests:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    networks:
+      - internal
+    command: ["python3", "-B", "-m", "unittest", "discover", "-s", "tests", "-v"]
+
+networks:
+  internal:
+    driver: bridge
+    internal: true

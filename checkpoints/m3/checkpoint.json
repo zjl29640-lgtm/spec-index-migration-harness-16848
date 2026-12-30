@@ -9,5 +9,6 @@
     "test_ranking",
     "test_migration_files"
   ],
-  "replay_command": "python3 eval_logs/milestone_replay.py"
+  "replay_command": "python3 eval_logs/milestone_replay.py",
+  "verify_script": "checkpoints/m3/verify.sh"
 }

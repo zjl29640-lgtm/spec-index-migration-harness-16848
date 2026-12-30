@@ -1,6 +1,10 @@
+stage: reference expected: pass
 test_application_source_has_no_grading_access (test_anti_cheat.AntiCheatTests.test_application_source_has_no_grading_access) ... ok
-test_container_copies_only_application (test_anti_cheat.AntiCheatTests.test_container_copies_only_application) ... ok
+test_compose_stack_is_live_and_isolated (test_anti_cheat.AntiCheatTests.test_compose_stack_is_live_and_isolated) ... ok
+test_container_copies_only_allowed_inputs (test_anti_cheat.AntiCheatTests.test_container_copies_only_allowed_inputs) ... ok
+test_imports_stay_inside_the_allowlist (test_anti_cheat.AntiCheatTests.test_imports_stay_inside_the_allowlist) ... ok
 test_licence_files_are_present_and_permissive (test_anti_cheat.AntiCheatTests.test_licence_files_are_present_and_permissive) ... ok
+test_real_drivers_and_server_are_used (test_anti_cheat.AntiCheatTests.test_real_drivers_and_server_are_used) ... ok
 test_deleted_checked_after_malformed (test_index_build.DedupeRuleTests.test_deleted_checked_after_malformed) ... ok
 test_older_row_never_replaces_newer (test_index_build.DedupeRuleTests.test_older_row_never_replaces_newer) ... ok
 test_tie_goes_to_popularity_then_later_row (test_index_build.DedupeRuleTests.test_tie_goes_to_popularity_then_later_row) ... ok
@@ -17,6 +21,9 @@ test_empty_input_and_bad_shard_count (test_index_build.WeightAndIdfTests.test_em
 test_field_boosts_and_synonym_expansion (test_index_build.WeightAndIdfTests.test_field_boosts_and_synonym_expansion) ... ok
 test_idf_rewards_rare_terms (test_index_build.WeightAndIdfTests.test_idf_rewards_rare_terms) ... ok
 test_input_rows_are_not_mutated (test_index_build.WeightAndIdfTests.test_input_rows_are_not_mutated) ... ok
+test_01_health_reports_live_dependencies (test_live_integration.LiveIntegrationTests.test_01_health_reports_live_dependencies) ... skipped 'live infrastructure not configured'
+test_02_migrate_persists_rows_and_cache_keys (test_live_integration.LiveIntegrationTests.test_02_migrate_persists_rows_and_cache_keys) ... skipped 'live infrastructure not configured'
+test_03_validate_and_document_endpoints (test_live_integration.LiveIntegrationTests.test_03_validate_and_document_endpoints) ... skipped 'live infrastructure not configured'
 test_bad_inputs_raise (test_migration_files.MigrationFileTests.test_bad_inputs_raise) ... ok
 test_full_migration_matches_direct_build (test_migration_files.MigrationFileTests.test_full_migration_matches_direct_build) ... ok
 test_interrupt_then_resume_equals_uninterrupted (test_migration_files.MigrationFileTests.test_interrupt_then_resume_equals_uninterrupted) ... ok
@@ -44,6 +51,10 @@ test_seed_query_surfaces_expected_family (test_ranking.RankingTests.test_seed_qu
 test_synonym_query_finds_indexed_term (test_ranking.RankingTests.test_synonym_query_finds_indexed_term) ... ok
 test_ties_break_by_popularity_then_id (test_ranking.RankingTests.test_ties_break_by_popularity_then_id) ... ok
 test_title_match_beats_body_match (test_ranking.RankingTests.test_title_match_beats_body_match) ... ok
+test_main_module_run_all (test_service.EntrypointTests.test_main_module_run_all) ... ok
+test_package_main_check_mode (test_service.EntrypointTests.test_package_main_check_mode) ... ok
+test_http_server_endpoints_over_tcp (test_service.ServicePipelineTests.test_http_server_endpoints_over_tcp) ... ok
+test_run_pipeline_exercises_every_layer (test_service.ServicePipelineTests.test_run_pipeline_exercises_every_layer) ... ok
 test_empty_legacy_list_excluded_from_overlap (test_validation.ValidationTests.test_empty_legacy_list_excluded_from_overlap) ... ok
 test_empty_query_set (test_validation.ValidationTests.test_empty_query_set) ... ok
 test_exact_overlap_is_one (test_validation.ValidationTests.test_exact_overlap_is_one) ... ok
@@ -51,6 +62,6 @@ test_seed_queries_report (test_validation.ValidationTests.test_seed_queries_repo
 test_thresholds_gate_passed_flag (test_validation.ValidationTests.test_thresholds_gate_passed_flag) ... ok
 
 ----------------------------------------------------------------------
-Ran 51 tests
+Ran 61 tests
 
-OK
+OK (skipped=3)

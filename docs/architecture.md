@@ -30,8 +30,15 @@ top results per query and gates on overlap and zero-result rate.
 5. Signal bounds: popularity influence is capped, recency influence decays
    with a configurable half-life, and neither signal can make a non-matching
    document appear.
-6. Isolation: the solve container contains only `app/`, installs nothing,
-   and runs without networking.
+6. Isolation: the solve service mounts only `app/`, the api image
+   packages only the lock file, the application source, the database
+   init SQL, the fixtures and the instruction, and every service runs
+   on an internal bridge network with no external egress.
+7. Live wiring: with `PGHOST` set, documents are upserted into real
+   PostgreSQL through pg8000; with `REDIS_HOST` set, the manifest and
+   document id set are published to real Redis with a TTL; the HTTP
+   adapter dispatches through injected service callbacks, and every
+   connection closes in a `finally` block.
 
 ## Failure modes covered
 
@@ -63,3 +70,17 @@ row, 3 malformed rows, and 1 duplicate. Shard counts are 11, 16, 13, and
 21 across the four shards, the vocabulary holds 118 terms, and the manifest
 checksum is
 `9e535a9c94f19fc20eba564c864b0f4bff896cb79664155aefcc91a3b2d6b49c`.
+
+## Live stack
+
+Version 3.0.0 runs five compose services. PostgreSQL 16.4 applies the
+single schema file in `db/init/` on first start and answers `pg_isready`
+healthchecks. Redis 7.2 answers `redis-cli ping`. The api service
+builds the seed index at startup, persists it to PostgreSQL, publishes
+the manifest to Redis, and serves `/health`, `/search`, `/stats`,
+`/documents/<id>`, `/migrate` and `/validate` over real TCP through
+`ThreadingHTTPServer`. The verify service waits for the database,
+cache and api healthchecks, then runs the full suite with
+`REQUIRE_LIVE_INFRA=1`, so the live integration tests exercise the real
+drivers and endpoints end to end. The in memory store and cache exist
+only for local runs without `PGHOST` and `REDIS_HOST`.

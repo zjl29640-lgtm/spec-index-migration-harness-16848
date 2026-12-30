@@ -1,4 +1,4 @@
 __pycache__/
 *.pyc
-*.bak
-*.tmp
+.ruff_cache/
+.pytest_cache/

@@ -1,0 +1,5 @@
+[
+  {"id": "live-001", "title": "Aurora Wireless Speaker", "body": "Portable speaker with deep bass", "tags": ["speaker", "wireless"], "category": "audio", "locale": "en-GB", "popularity": 420, "updated_at": "2026-05-20T09:00:00Z", "deleted": false},
+  {"id": "live-002", "title": "Copper Kettle Deluxe", "body": "Stovetop kettle with whistle", "tags": ["kettle", "copper"], "category": "kitchen", "locale": "en-GB", "popularity": 180, "updated_at": "2026-05-18T09:00:00Z", "deleted": false},
+  {"id": "live-003", "title": "Trail Running Shoes", "body": "Lightweight shoes for wet trails", "tags": ["shoes", "trail"], "category": "sport", "locale": "en-US", "popularity": 260, "updated_at": "2026-05-25T09:00:00Z", "deleted": false}
+]

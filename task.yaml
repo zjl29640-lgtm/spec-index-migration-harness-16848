@@ -3,25 +3,32 @@ title: Migrate a legacy search and recommendation index to the v2 ranking contra
 category: large-scale-migration-and-upgrade
 domain: search-and-recommendation
 difficulty: expert
-version: 1
+version: "3.0.0"
 instruction: instruction.md
 environment:
   dockerfile: Dockerfile
   compose: docker-compose.yml
   workspace: app
-  network: none
+  network: internal
+  services:
+    - db
+    - cache
+    - api
+    - solve
+    - verify
 solution:
   entrypoint: solution/solve.sh
   reference_patch: solution/reference.patch
   alternative_patch: solution/alt_impl.patch
 tests:
   directory: tests
-  runner: python3 -m unittest discover -s tests -v
+  runner: python3 -B -m unittest discover -s tests -v
+  live_runner: docker compose run --rm verify
 milestones:
   dag: milestones/DAG.json
   checkpoints: checkpoints
-  trace: milestones/trace.jsonl
 verification:
   entrypoint: eval_logs/run_verify.sh
   manifest: SHA256SUMS
+  spdx_inventory: spdx_inventory.json
 timeout_seconds: 7200

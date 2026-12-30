@@ -1,16 +1,42 @@
 # Migrate the legacy search index to the v2 ranking contract
 
-You are upgrading the search and recommendation index of a catalogue
-platform from the v1 exporter to the v2 contract. The workspace in `app/`
-contains the legacy module `search_migration/migrate.py`, a synthetic
-legacy export in `app/data/legacy_index.json`, ranking configuration in
+Version 3.0.0 of this task runs against a live stack. You are upgrading
+the search and recommendation index of a catalogue platform from the v1
+exporter to the v2 contract. The workspace in `app/` contains the
+`search_migration` package, a synthetic legacy export in
+`app/data/legacy_index.json`, ranking configuration in
 `app/data/config.json`, synonym groups in `app/data/synonyms.json`, and
-sample queries with legacy results in `app/data/queries.json`. All data is
-synthetic. Replace the behaviour of `search_migration/migrate.py` so the
-public functions below meet this contract exactly. Use only the Python
-standard library. Do not read anything outside `app/` at runtime, do not
-use the network, and do not special-case individual document ids or query
-strings.
+sample queries with legacy results in `app/data/queries.json`. All data
+is synthetic.
+
+The package is split into focused modules. The contract behaviour
+lives in `textnorm.py`, `documents.py`, `weights.py`, `indexer.py`,
+`ranking.py`, `migration.py` and `validation.py`, supported by
+`config.py`, `synonyms.py` and `sharding.py`. The infrastructure
+modules are already wired and must keep working: `database.py` talks
+to PostgreSQL through the real `pg8000.dbapi` driver when `PGHOST` is
+set, `cache.py` talks to Redis through the real `redis.Redis` client
+when `REDIS_HOST` is set, and `httpapi.py` serves real TCP HTTP through
+`ThreadingHTTPServer`. `service.py` is the wiring point and registers
+the HTTP handlers as injected callbacks, so HTTP behaviour follows the
+indexing and ranking modules you fix. `app/main.py` is the composition
+root that imports every module.
+
+The compose stack defines five services on an internal bridge network.
+`db` runs PostgreSQL 16.4 with the schema from `db/init/`. `cache`
+runs Redis 7.2. `api` serves HTTP on port 8080 with `GET /health`,
+`GET /search`, `GET /stats`, `GET /documents/<id>`, `POST /migrate`,
+`POST /search` and `POST /validate`. `/health` performs a live
+PostgreSQL `SELECT 1` and a live Redis `PING`. `POST /migrate` builds
+the index, upserts every document into PostgreSQL and publishes the
+manifest and document id set to Redis with a TTL. `solve` mounts only
+the starting source in `app/`. `verify` runs the full suite including
+live integration checks against the real database, cache and HTTP API.
+
+Replace the behaviour of the contract modules so the public functions
+below meet this contract exactly. Keep the real drivers and server in
+place, close every database and cache connection in a `finally` block,
+and do not special-case individual document ids or query strings.
 
 ## 1. Identifier and text normalisation
 
@@ -154,9 +180,19 @@ zero-result rate. With no queries, both rates are 0.0. `passed` is true
 when the mean overlap is at least `min_overlap` and the zero-result rate is
 at most `max_zero_result_rate`. Rates are rounded to 6 decimal places.
 
+
 ## 6. Constraints
 
-Standard library only. Deterministic output for identical input. No
-network, no reading of test or solution files, no hardcoded document ids,
-query strings, or expected scores. The module must import cleanly inside
-the provided container, which contains only `app/`.
+The only third-party packages are the pinned drivers in
+`requirements.lock`: `pg8000==1.31.2` and `redis==5.2.1` plus their
+permissive transitive dependencies. Everything else is the Python
+standard library. Deterministic output for identical input. No reading
+of grading files, no hardcoded document ids, query strings, or expected
+scores. When `PGHOST` is present the document store must execute real
+SQL through `pg8000.dbapi`; when `REDIS_HOST` is present the cache must
+issue real Redis commands through `redis.Redis`; the in memory
+fallbacks exist only for local runs without those variables. The HTTP
+service must keep listening on a real TCP port and `/health` must keep
+probing both live dependencies. The package must import cleanly inside
+the provided container, which contains the application source, the
+database init SQL, the fixtures and this instruction file.

@@ -4,6 +4,7 @@
       "milestone_id": "M1",
       "title": "Normalisation and row cleaning",
       "depends_on": [],
+      "checkpoint_dir": "checkpoints/m1",
       "criteria": [
         "canonical ids fold case, spaces and underscores",
         "stemming and tokenisation match the contract",
@@ -22,6 +23,7 @@
       "depends_on": [
         "M1"
       ],
+      "checkpoint_dir": "checkpoints/m2",
       "criteria": [
         "field boosts and synonym expansion produce exact term weights",
         "rare terms carry higher IDF than common terms",
@@ -39,6 +41,7 @@
       "depends_on": [
         "M2"
       ],
+      "checkpoint_dir": "checkpoints/m3",
       "criteria": [
         "title, phrase, popularity and recency signals order results",
         "filters and pagination are stable",
@@ -57,16 +60,19 @@
       "depends_on": [
         "M3"
       ],
+      "checkpoint_dir": "checkpoints/m4",
       "criteria": [
         "validation overlap and zero-result rates gate the passed flag",
         "rollback restores the previous output",
-        "application source contains no network access or grading file references"
+        "real pg8000, redis and HTTP wiring stays inside the allowlist",
+        "SPDX inventory matches requirements.lock"
       ],
       "test_modules": [
         "test_validation",
-        "test_anti_cheat"
+        "test_anti_cheat",
+        "test_service"
       ],
-      "result": "Ran 8 tests",
+      "result": "Ran 15 tests",
       "passed": true
     }
   ],

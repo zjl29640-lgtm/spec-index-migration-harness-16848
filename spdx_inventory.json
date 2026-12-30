@@ -1,0 +1,113 @@
+{
+  "version": "3.0.0",
+  "python": "3.12",
+  "stdlib_imports": [
+    "__future__",
+    "argparse",
+    "ast",
+    "collections",
+    "contextlib",
+    "copy",
+    "datetime",
+    "hashlib",
+    "http",
+    "importlib",
+    "io",
+    "json",
+    "math",
+    "os",
+    "pathlib",
+    "re",
+    "shutil",
+    "subprocess",
+    "sys",
+    "tempfile",
+    "threading",
+    "time",
+    "unicodedata",
+    "unittest",
+    "urllib"
+  ],
+  "third_party_imports": [
+    "pg8000",
+    "redis"
+  ],
+  "declared_dependencies": [
+    "asn1crypto==1.5.1",
+    "pg8000==1.31.2",
+    "python-dateutil==4.0.0",
+    "redis==5.2.1",
+    "scramp==1.5.0",
+    "tzdata==2026.6"
+  ],
+  "direct_dependencies": [
+    "pg8000==1.31.2",
+    "redis==5.2.1"
+  ],
+  "root_licence": "MIT",
+  "copyleft_hits": [],
+  "unknown_licences": [],
+  "undeclared_imports": [],
+  "spdx_table": [
+    {
+      "component": "Python standard library",
+      "version": "3.12",
+      "spdx": "PSF-2.0",
+      "direct": false
+    },
+    {
+      "component": "asn1crypto",
+      "version": "1.5.1",
+      "spdx": "MIT",
+      "direct": false
+    },
+    {
+      "component": "pg8000",
+      "version": "1.31.2",
+      "spdx": "BSD-3-Clause",
+      "direct": true
+    },
+    {
+      "component": "python-dateutil",
+      "version": "4.0.0",
+      "spdx": "Apache-2.0 OR BSD-3-Clause",
+      "direct": false
+    },
+    {
+      "component": "redis",
+      "version": "5.2.1",
+      "spdx": "MIT",
+      "direct": true
+    },
+    {
+      "component": "scramp",
+      "version": "1.5.0",
+      "spdx": "BSD-3-Clause",
+      "direct": false
+    },
+    {
+      "component": "tzdata",
+      "version": "2026.6",
+      "spdx": "Apache-2.0",
+      "direct": false
+    },
+    {
+      "component": "postgres image",
+      "version": "16.4-alpine",
+      "spdx": "PostgreSQL",
+      "direct": false
+    },
+    {
+      "component": "redis image",
+      "version": "7.2-alpine",
+      "spdx": "BSD-3-Clause",
+      "direct": false
+    },
+    {
+      "component": "python base image",
+      "version": "3.12-slim-bookworm",
+      "spdx": "PSF-2.0",
+      "direct": false
+    }
+  ]
+}

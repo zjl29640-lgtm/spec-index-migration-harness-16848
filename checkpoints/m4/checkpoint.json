@@ -3,11 +3,14 @@
   "criteria": [
     "validation overlap and zero-result rates gate the passed flag",
     "rollback restores the previous output",
-    "application source contains no network access or grading file references"
+    "real pg8000, redis and HTTP wiring stays inside the allowlist",
+    "SPDX inventory matches requirements.lock"
   ],
   "test_modules": [
     "test_validation",
-    "test_anti_cheat"
+    "test_anti_cheat",
+    "test_service"
   ],
-  "replay_command": "python3 eval_logs/milestone_replay.py"
+  "replay_command": "python3 eval_logs/milestone_replay.py",
+  "verify_script": "checkpoints/m4/verify.sh"
 }

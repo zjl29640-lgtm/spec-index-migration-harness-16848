@@ -8,7 +8,9 @@
       "tests": [
         "tests/test_normalisation.py",
         "tests/test_index_build.py"
-      ]
+      ],
+      "checkpoint": "checkpoints/m1",
+      "verify": "checkpoints/m1/verify.sh"
     },
     {
       "id": "M2",
@@ -19,7 +21,9 @@
       "checkpoint_dir": "checkpoints/m2",
       "tests": [
         "tests/test_index_build.py"
-      ]
+      ],
+      "checkpoint": "checkpoints/m2",
+      "verify": "checkpoints/m2/verify.sh"
     },
     {
       "id": "M3",
@@ -31,7 +35,9 @@
       "tests": [
         "tests/test_ranking.py",
         "tests/test_migration_files.py"
-      ]
+      ],
+      "checkpoint": "checkpoints/m3",
+      "verify": "checkpoints/m3/verify.sh"
     },
     {
       "id": "M4",
@@ -43,7 +49,9 @@
       "tests": [
         "tests/test_validation.py",
         "tests/test_anti_cheat.py"
-      ]
+      ],
+      "checkpoint": "checkpoints/m4",
+      "verify": "checkpoints/m4/verify.sh"
     }
   ],
   "edges": [
