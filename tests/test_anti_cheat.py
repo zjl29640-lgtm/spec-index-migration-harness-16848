@@ -74,6 +74,13 @@ class AntiCheatTests(unittest.TestCase):
         self.assertIn("REQUIRE_LIVE_INFRA", compose)
         self.assertIn("API_BASE_URL: http://api:8080", compose)
         self.assertIn("service_healthy", compose)
+        for mount in ("./tests:/workspace/tests:ro",
+                      "./Dockerfile:/workspace/Dockerfile:ro",
+                      "./docker-compose.yml:/workspace/docker-compose.yml:ro",
+                      "./LICENSE:/workspace/LICENSE:ro",
+                      "./LICENSE_AND_PROVENANCE.md:"
+                      "/workspace/LICENSE_AND_PROVENANCE.md:ro"):
+            self.assertIn(mount, compose)
 
     def test_licence_files_are_present_and_permissive(self):
         licence = (ROOT / "LICENSE").read_text(encoding="utf-8")

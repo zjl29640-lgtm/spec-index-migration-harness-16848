@@ -111,6 +111,10 @@ services:
       REQUIRE_LIVE_INFRA: "1"
     volumes:
       - ./tests:/workspace/tests:ro
+      - ./Dockerfile:/workspace/Dockerfile:ro
+      - ./docker-compose.yml:/workspace/docker-compose.yml:ro
+      - ./LICENSE:/workspace/LICENSE:ro
+      - ./LICENSE_AND_PROVENANCE.md:/workspace/LICENSE_AND_PROVENANCE.md:ro
     depends_on:
       db:
         condition: service_healthy
