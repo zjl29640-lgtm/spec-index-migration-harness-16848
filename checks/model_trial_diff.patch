@@ -1,0 +1,434 @@
+diff --git a/app/search_migration/documents.py b/app/search_migration/documents.py
+index 5d7215e..bd30c24 100644
+--- a/app/search_migration/documents.py
++++ b/app/search_migration/documents.py
+@@ -2,6 +2,7 @@
+ 
+ from __future__ import annotations
+ 
++import math
+ from datetime import datetime, timezone
+ 
+ from .textnorm import canonical_id
+@@ -17,52 +18,62 @@ def parse_timestamp(value):
+         text = text[:-1] + "+00:00"
+     try:
+         parsed = datetime.fromisoformat(text)
+-    except ValueError:
++        if parsed.tzinfo is None:
++            parsed = parsed.replace(tzinfo=timezone.utc)
++        return parsed.astimezone(timezone.utc)
++    except (ValueError, OverflowError):
+         return EPOCH
+-    if parsed.tzinfo is None:
+-        parsed = parsed.replace(tzinfo=timezone.utc)
+-    return parsed.astimezone(timezone.utc)
+ 
+ 
+ def format_timestamp(moment):
+-    return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
++    return moment.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+ 
+ 
+ def clamp_popularity(value):
+     try:
+         number = float(value)
+-    except (TypeError, ValueError):
++    except (TypeError, ValueError, OverflowError):
+         return 0
+-    if number != number:
++    if not math.isfinite(number):
+         return 0
+-    return int(number) if float(number).is_integer() else number
++    clamped = max(0.0, number)
++    return int(clamped) if clamped.is_integer() else clamped
+ 
+ 
+ def clean_rows(rows):
+-    documents = {}
++    winners = {}
+     dropped = {"deleted": 0, "malformed": 0, "duplicate": 0}
+-    for row in rows:
++    for position, row in enumerate(rows):
+         if not isinstance(row, dict):
+             dropped["malformed"] += 1
+             continue
+         doc_id = canonical_id(row.get("id"))
+         title = row.get("title") if isinstance(row.get("title"), str) else ""
+         body = row.get("body") if isinstance(row.get("body"), str) else ""
+-        if not doc_id:
++        if not doc_id or (not title.strip() and not body.strip()):
+             dropped["malformed"] += 1
+             continue
+         if row.get("deleted"):
+             dropped["deleted"] += 1
+             continue
++        updated_at = parse_timestamp(row.get("updated_at"))
++        popularity = clamp_popularity(row.get("popularity", 0))
++        rank = (updated_at, popularity, position)
++        if doc_id in winners:
++            dropped["duplicate"] += 1
++            if rank <= winners[doc_id][0]:
++                continue
+         tags = row.get("tags") if isinstance(row.get("tags"), list) else []
+-        documents[doc_id] = {
++        record = {
+             "id": doc_id,
+             "title": title,
+             "body": body,
+             "tags": [tag for tag in tags if isinstance(tag, str)],
+             "category": row.get("category") or "uncategorised",
+             "locale": row.get("locale") or "und",
+-            "popularity": clamp_popularity(row.get("popularity", 0)),
+-            "updated_at": format_timestamp(parse_timestamp(row.get("updated_at"))),
++            "popularity": popularity,
++            "updated_at": format_timestamp(updated_at),
+         }
++        winners[doc_id] = (rank, record)
++    documents = {doc_id: winner[1] for doc_id, winner in winners.items()}
+     return documents, dropped
+diff --git a/app/search_migration/indexer.py b/app/search_migration/indexer.py
+index fcd236c..5ecac1c 100644
+--- a/app/search_migration/indexer.py
++++ b/app/search_migration/indexer.py
+@@ -10,6 +10,8 @@ from .weights import compute_idf, field_tokens, term_weights
+ 
+ def build_index(documents, config=None, synonyms=None):
+     cfg = merge_config(config)
++    if cfg["shard_count"] < 1:
++        raise ValueError("shard_count must be at least 1")
+     rows = list(documents or [])
+     cleaned, dropped = clean_rows(rows)
+     records = {}
+@@ -18,6 +20,7 @@ def build_index(documents, config=None, synonyms=None):
+         entry["shard"] = shard_for(doc_id, cfg["shard_count"])
+         entry["field_tokens"] = field_tokens(entry, cfg)
+         entry["term_weights"] = term_weights(entry, cfg, synonyms)
++        entry.pop("tags", None)
+         records[doc_id] = entry
+     shards = build_shards(records, cfg["shard_count"])
+     manifest = {
+@@ -25,12 +28,12 @@ def build_index(documents, config=None, synonyms=None):
+         "indexed_count": len(records),
+         "dropped": dropped,
+         "shard_counts": shard_counts(shards),
+-        "checksum": manifest_checksum(records) if records else "",
++        "checksum": manifest_checksum(records),
+     }
+     return {
+-        "version": 1,
++        "version": 2,
+         "documents": records,
+-        "idf": {},
++        "idf": compute_idf(records),
+         "shards": shards,
+         "manifest": manifest,
+     }
+diff --git a/app/search_migration/migration.py b/app/search_migration/migration.py
+index 81ca06a..aad1fba 100644
+--- a/app/search_migration/migration.py
++++ b/app/search_migration/migration.py
+@@ -1,9 +1,9 @@
+-"""Checkpointed file migration and rollback helpers."""
++"""Checkpointed migration of legacy JSON exports to the v2 index."""
+ 
+ from __future__ import annotations
+ 
+-import pathlib
+-import shutil
++import json
++from pathlib import Path
+ 
+ from .indexer import build_index
+ from .serialization import atomic_write_json, fingerprint, load_json
+@@ -13,22 +13,47 @@ def migrate_file(input_path, output_path, checkpoint_path, config=None,
+                  synonyms=None, batch_size=25, fail_after_batches=None):
+     if batch_size < 1:
+         raise ValueError("batch_size must be at least 1")
+-    rows = load_json(input_path)
++    with Path(input_path).open("r", encoding="utf-8") as handle:
++        rows = json.load(handle)
+     if not isinstance(rows, list):
+-        raise ValueError("migration input must be a JSON list")
+-    index = build_index(rows, config=config, synonyms=synonyms)
++        raise ValueError("input must be a JSON list")
++
++    source_fingerprint = fingerprint(rows)
++    checkpoint = load_json(checkpoint_path, {})
++    processed = 0
++    staged = []
++    if (isinstance(checkpoint, dict)
++            and checkpoint.get("fingerprint") == source_fingerprint
++            and checkpoint.get("complete") is False):
++        saved_count = checkpoint.get("processed")
++        saved_rows = checkpoint.get("rows")
++        if (type(saved_count) is int and 0 <= saved_count <= len(rows)
++                and isinstance(saved_rows, list)
++                and len(saved_rows) == saved_count
++                and saved_rows == rows[:saved_count]):
++            processed = saved_count
++            staged = saved_rows
++
++    batches = 0
++    while processed < len(rows):
++        end = min(processed + batch_size, len(rows))
++        staged.extend(rows[processed:end])
++        processed = end
++        atomic_write_json(checkpoint_path, {
++            "processed": processed,
++            "complete": False,
++            "fingerprint": source_fingerprint,
++            "rows": staged,
++        })
++        batches += 1
++        if fail_after_batches is not None and batches >= fail_after_batches:
++            raise RuntimeError("migration interrupted after checkpoint")
++
++    index = build_index(staged, config=config, synonyms=synonyms)
++    atomic_write_json(output_path, index)
+     atomic_write_json(checkpoint_path, {
+         "processed": len(rows),
+         "complete": True,
+-        "input_sha256": fingerprint(rows),
++        "fingerprint": source_fingerprint,
+     })
+-    atomic_write_json(output_path, index)
+-    return index["manifest"]
+-
+-
+-def rollback(output_path):
+-    backup = pathlib.Path(str(output_path) + ".bak")
+-    if not backup.exists():
+-        return False
+-    shutil.copyfile(backup, output_path)
+-    return True
++    return index
+diff --git a/app/search_migration/ranking.py b/app/search_migration/ranking.py
+index d543106..815cb18 100644
+--- a/app/search_migration/ranking.py
++++ b/app/search_migration/ranking.py
+@@ -1,29 +1,118 @@
+-"""Query ranking over a built index."""
++"""Weighted text retrieval and recommendation signals."""
+ 
+ from __future__ import annotations
+ 
++import math
++from datetime import datetime, timezone
++
+ from .config import merge_config
+-from .textnorm import tokenize
++from .textnorm import phrase_text, tokenize
++
++
++_EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
++
++
++def _timestamp(value):
++    if isinstance(value, datetime):
++        parsed = value
++    elif isinstance(value, str):
++        try:
++            value = value.strip()
++            if value.endswith("Z"):
++                value = value[:-1] + "+00:00"
++            parsed = datetime.fromisoformat(value)
++        except ValueError:
++            return _EPOCH
++    else:
++        return _EPOCH
++    if parsed.tzinfo is None:
++        parsed = parsed.replace(tzinfo=timezone.utc)
++    return parsed.astimezone(timezone.utc)
++
++
++def _synonym_map(synonyms):
++    if isinstance(synonyms, dict):
++        groups = []
++        for term, alternatives in synonyms.items():
++            if isinstance(alternatives, str):
++                alternatives = [alternatives]
++            if isinstance(alternatives, (list, tuple, set)):
++                groups.append([term, *alternatives])
++    else:
++        groups = synonyms or ()
++    result = {}
++    for group in groups:
++        if not isinstance(group, (list, tuple, set)):
++            continue
++        members = set()
++        for member in group:
++            members.update(tokenize(member))
++        for term in members:
++            result.setdefault(term, set()).update(members - {term})
++    return result
++
++
++def _query_weights(terms, synonyms, synonym_weight):
++    weights = dict.fromkeys(terms, 1.0)
++    alternatives = _synonym_map(synonyms)
++    for term in terms:
++        for other in sorted(alternatives.get(term, ())):
++            if other not in weights or synonym_weight > weights[other]:
++                weights[other] = synonym_weight
++    return weights
+ 
+ 
+ def search(index, query, config=None, synonyms=None, category=None,
+            locale=None, offset=0, limit=10):
+-    if offset < 0 or limit < 1:
+-        raise ValueError("offset must be non-negative and limit at least 1")
++    if offset < 0:
++        raise ValueError("offset must be non-negative")
++    if limit < 1:
++        raise ValueError("limit must be at least 1")
+     cfg = merge_config(config)
+-    terms = tokenize(query, cfg["stopwords"])
++    terms = tokenize(query, cfg.get("stopwords", ()))
+     if not terms:
+         return []
+-    rows = []
+-    for record in index.get("documents", {}).values():
+-        if category is not None and record.get("category") != category:
++    documents = index.get("documents", {})
++    if not documents:
++        return []
++    weights = _query_weights(terms, synonyms, cfg.get("synonym_weight", 0.5))
++    idf = index.get("idf", {})
++    fallback_idf = math.log(2.0)
++    phrase = phrase_text(query) if len(terms) >= 2 else ""
++    reference = cfg.get("reference_time")
++    if reference is None or reference == "":
++        reference_time = max(_timestamp(doc.get("updated_at"))
++                             for doc in documents.values())
++    else:
++        reference_time = _timestamp(reference)
++    popularity_cap = cfg.get("popularity_cap", 1000)
++    popularity_weight = cfg.get("popularity_weight", 0.15)
++    recency_weight = cfg.get("recency_weight", 0.3)
++    half_life = cfg.get("recency_half_life_days", 180)
++    phrase_bonus = cfg.get("phrase_bonus", 2.0)
++    ranked = []
++    for doc_id, doc in documents.items():
++        if category is not None and doc.get("category") != category:
++            continue
++        if locale is not None and doc.get("locale") != locale:
+             continue
+-        if locale is not None and record.get("locale") != locale:
++        term_weights = doc.get("term_weights", {})
++        matched = [term for term in weights if term in term_weights]
++        if not matched:
+             continue
+-        rows.append(record)
+-    rows.sort(key=lambda record: (-float(record.get("popularity", 0) or 0),
+-                                  record.get("id", "")))
+-    page = rows[offset:offset + limit]
+-    return [{"id": record["id"],
+-             "score": round(float(record.get("popularity", 0) or 0), 6)}
+-            for record in page]
++        score = math.fsum(
++            weights[term] * idf.get(term, fallback_idf)
++            * math.log1p(term_weights[term])
++            for term in matched
++        )
++        if phrase and phrase in phrase_text(doc.get("title", "")):
++            score += phrase_bonus
++        popularity = doc.get("popularity", 0)
++        score += popularity_weight * math.log1p(min(popularity, popularity_cap))
++        updated = _timestamp(doc.get("updated_at"))
++        age_days = max(0.0, (reference_time - updated).total_seconds() / 86400.0)
++        score += recency_weight * 0.5 ** (age_days / half_life)
++        ranked.append((round(score, 6), popularity, doc_id))
++    ranked.sort(key=lambda item: (-item[0], -item[1], item[2]))
++    return [{"id": doc_id, "score": score}
++            for score, _, doc_id in ranked[offset:offset + limit]]
+diff --git a/app/search_migration/synonyms.py b/app/search_migration/synonyms.py
+index 7929550..d71103b 100644
+--- a/app/search_migration/synonyms.py
++++ b/app/search_migration/synonyms.py
+@@ -24,32 +24,26 @@ def _member_terms(member):
+ 
+ 
+ def normalize_synonyms(synonyms):
+-    """Return {term: {other terms}} for list or dict synonym input."""
+-    groups = []
++    """Return a mapping of each normalized term to sorted alternatives."""
+     if not synonyms:
+         return {}
+     if isinstance(synonyms, dict):
+-        seen = set()
++        groups = []
+         for term, alternatives in synonyms.items():
+-            group = [term] + list(alternatives or [])
+-            key = frozenset(_member_terms(term))
+-            if key in seen:
+-                continue
+-            seen.add(key)
+-            groups.append(group)
+-            # A dict entry also links each alternative back to the term,
+-            # which the symmetric expansion below already guarantees.
++            if isinstance(alternatives, str):
++                alternatives = [alternatives]
++            groups.append([term] + list(alternatives or []))
+     else:
+         groups = [list(group or []) for group in synonyms]
++
+     mapping = {}
+     for group in groups:
+-        members = []
++        members = set()
+         for member in group:
+-            members.extend(_member_terms(member))
+-        unique = sorted(set(members))
+-        for term in unique:
++            members.update(_member_terms(member))
++        for term in members:
+             bucket = mapping.setdefault(term, set())
+-            bucket.update(other for other in unique if other != term)
++            bucket.update(members - {term})
+     return {term: sorted(others) for term, others in sorted(mapping.items())}
+ 
+ 
+diff --git a/app/search_migration/textnorm.py b/app/search_migration/textnorm.py
+index 53aae2e..1212b8c 100644
+--- a/app/search_migration/textnorm.py
++++ b/app/search_migration/textnorm.py
+@@ -2,6 +2,7 @@
+ 
+ from __future__ import annotations
+ 
++import re
+ import unicodedata
+ 
+ 
+@@ -13,17 +14,28 @@ def fold_text(text):
+ def canonical_id(raw):
+     if not isinstance(raw, str):
+         return ""
+-    return raw.strip().lower()
++    return re.sub(r"[\s_-]+", "-", raw.strip().lower()).strip("-")
+ 
+ 
+ def stem(token):
++    if len(token) > 5 and token.endswith("ing"):
++        return token[:-3]
++    if len(token) > 4 and token.endswith("ed"):
++        return token[:-2]
++    if len(token) > 4 and token.endswith("es"):
++        return token[:-2]
++    if len(token) > 3 and token.endswith("s") and not token.endswith("ss"):
++        return token[:-1]
+     return token
+ 
+ 
+ def tokenize(text, stopwords=()):
+     if not isinstance(text, str):
+         return []
+-    return text.lower().split()
++    excluded = {fold_text(word).lower() for word in (stopwords or ())
++                if isinstance(word, str)}
++    tokens = re.findall(r"[a-z0-9]+", fold_text(text).lower())
++    return [stem(token) for token in tokens if token not in excluded]
+ 
+ 
+ def phrase_text(text):

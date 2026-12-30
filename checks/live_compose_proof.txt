@@ -1,0 +1,61 @@
+# Live Docker Verification Proof (#16848 V3.0.0)
+
+- Static AST Reachability: {'pkg': 'search_migration', 'entries': ['auditlog', 'cache', 'config', 'database', 'documents', 'errors', 'httpapi', 'indexer', 'metrics', 'migration', 'ranking', 'serialization', 'service', 'sharding', 'synonyms', 'textnorm', 'validation', 'weights'], 'total_modules': 18, 'reachable_count': 18, 'orphans': []}
+- Exact Duplicate Code/SQL Files: 0
+- Compose Services: ['db', 'cache', 'api', 'solve', 'verify'] (valid=True, drivers_match=True)
+- Patch Divergence (`reference.patch` vs `alt_impl.patch`): SequenceMatcher = 0.245
+- Solve Container Isolation: True
+
+## NOP (Untouched Starter)
+- runner: live_docker_compose
+- verify_rc: 1
+- tail:
+L: test_seed_queries_report (test_validation.ValidationTests.test_seed_queries_report)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/tests/test_validation.py", line 15, in test_seed_queries_report
+    self.assertGreater(report["mean_overlap_at_k"], 0.0)
+AssertionError: 0.0 not greater than 0.0
+
+----------------------------------------------------------------------
+Ran 61 tests in 2.621s
+
+FAILED (failures=34, errors=2)
+
+## Oracle Reference Solution
+- runner: live_docker_compose
+- verify_rc: 0
+- live_pg_proof:
+2
+70
+- live_redis_proof:
+3
+total_commands_processed:152
+keyspace_hits:35
+keyspace_misses:1
+- tail:
+cluded_from_overlap) ... ok
+test_empty_query_set (test_validation.ValidationTests.test_empty_query_set) ... ok
+test_exact_overlap_is_one (test_validation.ValidationTests.test_exact_overlap_is_one) ... ok
+test_seed_queries_report (test_validation.ValidationTests.test_seed_queries_report) ... ok
+test_thresholds_gate_passed_flag (test_validation.ValidationTests.test_thresholds_gate_passed_flag) ... ok
+
+----------------------------------------------------------------------
+Ran 61 tests in 3.874s
+
+OK
+
+## Alternative Independent Solution
+- runner: live_docker_compose
+- verify_rc: 0
+- tail:
+cluded_from_overlap) ... ok
+test_empty_query_set (test_validation.ValidationTests.test_empty_query_set) ... ok
+test_exact_overlap_is_one (test_validation.ValidationTests.test_exact_overlap_is_one) ... ok
+test_seed_queries_report (test_validation.ValidationTests.test_seed_queries_report) ... ok
+test_thresholds_gate_passed_flag (test_validation.ValidationTests.test_thresholds_gate_passed_flag) ... ok
+
+----------------------------------------------------------------------
+Ran 61 tests in 4.003s
+
+OK
