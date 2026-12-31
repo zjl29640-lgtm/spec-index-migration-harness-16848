@@ -53,6 +53,8 @@ services:
       - internal
     expose:
       - "8080"
+    volumes:
+      - ./app:/workspace/app:ro
     healthcheck:
       test: ["CMD", "python3", "-B", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
       interval: 3s
