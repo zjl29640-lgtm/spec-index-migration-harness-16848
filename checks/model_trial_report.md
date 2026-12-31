@@ -12,7 +12,7 @@ This trial ran an independent external AI model (`gpt-6.3-astra` via OpenAI Code
 | 2 | blind_model_attempt_M2 | gpt-6.3-astra | 19523 / 566 | 15.104 s | edited 1 file(s) |
 | 3 | blind_model_attempt_M3 | gpt-6.3-astra | 18212 / 2548 | 54.812 s | edited 4 file(s) |
 | 4 | blind_model_attempt_M4 | gpt-6.3-astra | 21035 / 815 | 20.278 s | edited 1 file(s) |
-| 5 | blind_model_live_grading | gpt-6.3-astra (cumulative clean-room diff) | 0 / 0 | 3.246 s | exit 1 |
+| 5 | blind_model_live_grading | gpt-6.3-astra (cumulative clean-room diff) | 0 / 0 | 4.489 s | exit 1 |
 
 ## Calibration Summary
 

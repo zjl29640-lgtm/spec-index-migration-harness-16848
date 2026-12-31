@@ -10,7 +10,10 @@
 - runner: live_docker_compose
 - verify_rc: 1
 - tail:
-L: test_seed_queries_report (test_validation.ValidationTests.test_seed_queries_report)
+sertionError: 0.0 != 1.0
+
+======================================================================
+FAIL: test_seed_queries_report (test_validation.ValidationTests.test_seed_queries_report)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
   File "/workspace/tests/test_validation.py", line 15, in test_seed_queries_report
@@ -18,7 +21,7 @@ Traceback (most recent call last):
 AssertionError: 0.0 not greater than 0.0
 
 ----------------------------------------------------------------------
-Ran 61 tests in 2.621s
+Ran 61 tests in 3.894s
 
 FAILED (failures=34, errors=2)
 
@@ -27,21 +30,21 @@ FAILED (failures=34, errors=2)
 - verify_rc: 0
 - live_pg_proof:
 2
-70
+71
 - live_redis_proof:
 3
-total_commands_processed:152
-keyspace_hits:35
+total_commands_processed:176
+keyspace_hits:36
 keyspace_misses:1
 - tail:
-cluded_from_overlap) ... ok
+t_empty_legacy_list_excluded_from_overlap (test_validation.ValidationTests.test_empty_legacy_list_excluded_from_overlap) ... ok
 test_empty_query_set (test_validation.ValidationTests.test_empty_query_set) ... ok
 test_exact_overlap_is_one (test_validation.ValidationTests.test_exact_overlap_is_one) ... ok
 test_seed_queries_report (test_validation.ValidationTests.test_seed_queries_report) ... ok
 test_thresholds_gate_passed_flag (test_validation.ValidationTests.test_thresholds_gate_passed_flag) ... ok
 
 ----------------------------------------------------------------------
-Ran 61 tests in 3.874s
+Ran 61 tests in 4.327s
 
 OK
 
@@ -49,13 +52,13 @@ OK
 - runner: live_docker_compose
 - verify_rc: 0
 - tail:
-cluded_from_overlap) ... ok
+t_empty_legacy_list_excluded_from_overlap (test_validation.ValidationTests.test_empty_legacy_list_excluded_from_overlap) ... ok
 test_empty_query_set (test_validation.ValidationTests.test_empty_query_set) ... ok
 test_exact_overlap_is_one (test_validation.ValidationTests.test_exact_overlap_is_one) ... ok
 test_seed_queries_report (test_validation.ValidationTests.test_seed_queries_report) ... ok
 test_thresholds_gate_passed_flag (test_validation.ValidationTests.test_thresholds_gate_passed_flag) ... ok
 
 ----------------------------------------------------------------------
-Ran 61 tests in 4.003s
+Ran 61 tests in 4.961s
 
 OK
